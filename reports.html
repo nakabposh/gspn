@@ -3,35 +3,193 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Reports — GSPN Helper Tools</title>
-  <meta name="description" content="Summary reports for GSPN service orders — TAT analysis, aging breakdown, product category summary.">
+  <title>SVC Reports &amp; Analytics — GSPN Helper Tools</title>
+  <meta name="description" content="Excel-to-Analytics SVC reporting workbench — Product-wise Average Aging heatmap, Critical &amp; High Aging SLA queues, status tracking, and mail/Excel exports.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/main.css">
-  <!-- Universal Context & Master Branch Directory -->
-  <script src="assets/js/context.js"></script>
-  <style>
-    .tat-bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-    .tat-bar-label { width: 90px; font-size: 12px; font-weight: 600; color: var(--text-muted); text-align: right; flex-shrink: 0; }
-    .tat-bar-track { flex: 1; height: 28px; background: rgba(0,0,0,0.05); border-radius: 6px; overflow: hidden; }
-    .tat-bar-fill { height: 100%; border-radius: 6px; display: flex; align-items: center; padding-left: 10px; font-size: 12px; font-weight: 700; color: white; transition: width 0.6s ease; min-width: 40px; }
-    .tat-bar-count { font-size: 13px; font-weight: 700; color: var(--text-muted); width: 36px; text-align: right; flex-shrink: 0; }
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-top: 12px; }
-    .product-card { background: rgba(248,250,252,0.8); border: 1px solid var(--border); border-radius: 12px; padding: 16px 12px; text-align: center; }
-    .product-name { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
-    .product-count { font-family: 'Outfit', sans-serif; font-size: 28px; font-weight: 800; color: var(--primary); }
-    .product-pct { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+  <!-- Main shared site stylesheet (navbar & dropdowns) -->
+  <link rel="stylesheet" href="assets/css/main.css">
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            navy: {
+              900: '#0f2e59',
+              800: '#163d6e',
+              700: '#1d4ed8'
+            }
+          },
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            display: ['Outfit', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Chart.js, SheetJS & ExcelJS -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+
+  <!-- Universal Context -->
+  <script src="assets/js/context.js"></script>
+
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      background-image: none !important;
+    }
+    .font-display { font-family: 'Outfit', ui-sans-serif, system-ui, sans-serif; }
+    .font-mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    /* Custom subtle scrollbars for bounded data grids */
+    .grid-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+    .grid-scroll::-webkit-scrollbar-track { background: #f1f5f9; }
+    .grid-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    .grid-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Average Aging Matrix exact executive styling */
+    .avg-aging-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+    }
+    .avg-aging-table th,
+    .avg-aging-table td {
+      border: 1px solid #0f172a;
+      padding: 10px 14px;
+      text-align: center;
+      font-size: 13px;
+    }
+    .avg-aging-table th {
+      background-color: #ffc000;
+      color: #0f172a;
+      font-weight: 700;
+    }
+    .avg-aging-table td.row-label {
+      background-color: #ffc000;
+      color: #0f172a;
+      font-weight: 700;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    /* Call table compact density & sticky header */
+    .calls-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+    .calls-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 15;
+      background-color: #0f2e59;
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 11.5px;
+      text-align: left;
+      padding: 10px 10px;
+      white-space: nowrap;
+      border-bottom: 1px solid #1e3a5f;
+      border-right: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .calls-table thead th:last-child { border-right: none; }
+    .calls-table tbody td {
+      padding: 7px 10px;
+      font-size: 12.5px;
+      color: #1e293b;
+      border-bottom: 1px solid #e2e8f0;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+    .calls-table tbody tr:hover td {
+      background-color: #f1f5f9;
+    }
+    .calls-table tbody tr.row-selected td {
+      background-color: #eff6ff;
+    }
+    .calls-table tbody tr.row-selected:hover td {
+      background-color: #dbeafe;
+    }
+
+    /* Inline dropdown & remark input inside table */
+    .cell-select {
+      width: 148px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #0f172a;
+      background-color: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 5px 8px;
+      transition: border-color 150ms ease, box-shadow 150ms ease;
+    }
+    .cell-select:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.18);
+    }
+    .cell-remark {
+      width: 210px;
+      font-size: 12px;
+      color: #0f172a;
+      background-color: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 5px 8px;
+      transition: border-color 150ms ease, box-shadow 150ms ease;
+    }
+    .cell-remark:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.18);
+    }
+
+    /* Toast positioning above modals */
+    #toastContainer {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      z-index: 99999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    /* Dropzone drag highlight */
+    .dropzone-active {
+      border-color: #2563eb !important;
+      background-color: #eff6ff !important;
+    }
+
+    @media print {
+      .no-print, .top-nav, .bottom-nav { display: none !important; }
+      body { background: #ffffff !important; }
+      @page { size: landscape; margin: 8mm; }
+    }
   </style>
 </head>
-<body>
+<body class="min-h-screen pb-20">
 
-  <div class="bg-orb bg-orb-1"></div>
-  <div class="bg-orb bg-orb-2"></div>
+  <!-- Toast Notification Container -->
+  <div id="toastContainer"></div>
 
-  <!-- TOP NAVBAR -->
-  <nav class="top-nav glass-nav">
+  <!-- TOP NAVBAR (Consistent across GSPN Tools) -->
+  <nav class="top-nav glass-nav no-print">
     <div class="nav-inner">
       <a href="index.html" class="nav-brand">
         <div class="brand-icon">
@@ -42,11 +200,10 @@
         <span class="brand-name">GSPN Tools</span>
       </a>
 
-      <!-- Desktop Nav Links with Dropdown Menus -->
       <div class="nav-links">
         <a href="index.html" class="nav-link" id="navHome">Home</a>
 
-        <!-- Tools Dropdown (Extraction + Template Builder) -->
+        <!-- Tools Dropdown -->
         <div class="nav-dropdown" id="dropdownTools">
           <button type="button" class="nav-link nav-dropdown-btn" aria-haspopup="true" aria-expanded="false">
             <span>Tools</span>
@@ -89,7 +246,6 @@
             </svg>
           </button>
           <div class="dropdown-menu dropdown-menu-wide">
-            <!-- Option 1: Master Reports (मास्टर रिपोर्ट) -->
             <div class="dropdown-section">
               <div class="dropdown-section-header">
                 <span class="section-tag master-tag">Master Reports</span>
@@ -102,10 +258,7 @@
                   </svg>
                 </div>
                 <div class="dropdown-text">
-                  <div class="dropdown-title-row">
-                    <span class="dropdown-title">Open Pending Report</span>
-                    <span class="badge-mini-live">Live Daily</span>
-                  </div>
+                  <span class="dropdown-title">Open Pending Report</span>
                   <span class="dropdown-desc">RC-GD daily tracking, aging matrix &amp; branches</span>
                 </div>
               </a>
@@ -127,10 +280,7 @@
                   </svg>
                 </div>
                 <div class="dropdown-text">
-                  <div class="dropdown-title-row">
-                    <span class="dropdown-title">Master Closer</span>
-                    <span class="badge-mini-live" style="background:#dcfce7; color:#166534; border:1px solid #bbf7d0;">Closer %</span>
-                  </div>
+                  <span class="dropdown-title">Master Closer</span>
                   <span class="dropdown-desc">Morning vs Inflow vs Current Closer %</span>
                 </div>
               </a>
@@ -139,10 +289,7 @@
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
                 </div>
                 <div class="dropdown-text">
-                  <div class="dropdown-title-row">
-                    <span class="dropdown-title">Cancellation Report</span>
-                    <span class="badge-mini-live" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5;">FDR / GD</span>
-                  </div>
+                  <span class="dropdown-title">Cancellation Report</span>
                   <span class="dropdown-desc">Cancellation %, X09 % &amp; OW repair analysis</span>
                 </div>
               </a>
@@ -169,10 +316,7 @@
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                 </div>
                 <div class="dropdown-text">
-                  <div class="dropdown-title-row">
-                    <span class="dropdown-title">Cancellation</span>
-                    <span class="badge-mini-live" style="background:#ffe4e6; color:#be123c; border:1px solid #fecdd3;">Reconcile</span>
-                  </div>
+                  <span class="dropdown-title">Cancellation</span>
                   <span class="dropdown-desc">Confirmation vs Requested/Reviewing vs Approved</span>
                 </div>
               </a>
@@ -183,10 +327,7 @@
                   </svg>
                 </div>
                 <div class="dropdown-text">
-                  <div class="dropdown-title-row">
-                    <span class="dropdown-title">SALT Report</span>
-                    <span class="badge-mini-live" style="background:#dbeafe; color:#1e40af; border:1px solid #bfdbfe;">SALT / TAT</span>
-                  </div>
+                  <span class="dropdown-title">SALT Report</span>
                   <span class="dropdown-desc">Lead time, Happy Code YES &amp; Time Trimmer</span>
                 </div>
               </a>
@@ -198,7 +339,7 @@
                 </div>
                 <div class="dropdown-text">
                   <span class="dropdown-title">SVC Reports &amp; Analytics</span>
-                  <span class="dropdown-desc">TAT performance, aging distribution &amp; summaries</span>
+                  <span class="dropdown-desc">Excel to Analytics, Average Aging &amp; SLA tracker</span>
                 </div>
               </a>
               <a href="SVC/Closer.html" class="dropdown-item">
@@ -208,10 +349,7 @@
                   </svg>
                 </div>
                 <div class="dropdown-text">
-                  <div class="dropdown-title-row">
-                    <span class="dropdown-title">SVC Closer</span>
-                    <span class="badge-mini-live" style="background:#fef3c7; color:#b45309; border:1px solid #fde68a;">Single MSC</span>
-                  </div>
+                  <span class="dropdown-title">SVC Closer</span>
                   <span class="dropdown-desc">Closure tracking: IH/PS, IIDM &amp; CC</span>
                 </div>
               </a>
@@ -219,7 +357,7 @@
           </div>
         </div>
 
-        <!-- Context Dropdown (Folder: Dictionary + Formats) -->
+        <!-- Context Dropdown -->
         <div class="nav-dropdown" id="dropdownContext">
           <button type="button" class="nav-link nav-dropdown-btn" aria-haspopup="true" aria-expanded="false">
             <span>Context</span>
@@ -256,140 +394,548 @@
     </div>
   </nav>
 
-  <div class="page-layout">
-    <div class="page-header">
-      <div class="page-header-inner">
-        <div class="page-title-row" style="margin-bottom: 24px;">
-          <div class="page-icon" style="background: linear-gradient(135deg, #d97706, #f59e0b);">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
+  <!-- MAIN WORKSPACE -->
+  <main class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-20 space-y-6">
+
+    <!-- WORKSPACE HEADER & ACTION TOOLBAR -->
+    <section class="bg-white border border-slate-200 rounded-xl px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 no-print">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2 text-xs text-slate-500 mb-1">
+          <a href="index.html" class="hover:text-slate-800 transition-colors">Home</a>
+          <span aria-hidden="true">/</span>
+          <span>SVC</span>
+          <span aria-hidden="true">/</span>
+          <span class="text-slate-800 font-medium">Reports &amp; Analytics</span>
+        </div>
+        <h1 class="font-display text-2xl font-bold tracking-tight text-slate-900 leading-tight">
+          Excel to Analytics
+        </h1>
+        <p class="text-xs text-slate-500 mt-1" id="workspaceMetaLine">
+          Upload GSPN Excel/CSV/TSV files or analyze data from Extraction Tools · Critical &amp; High Aging SLA tracking
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+        <!-- Cutoff Date (Today Date) -->
+        <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
+          <label for="cutoffDateInput" class="text-xs font-semibold text-slate-600 whitespace-nowrap">Today Date</label>
+          <input
+            type="date"
+            id="cutoffDateInput"
+            class="bg-transparent text-xs font-mono font-semibold text-slate-900 focus:outline-none tabular-nums"
+          />
+        </div>
+
+        <!-- Upload / Paste Button (Primary CTA) -->
+        <button
+          type="button"
+          id="btnOpenUploadModal"
+          class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-[#0f2e59] hover:bg-[#163d6e] text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          <span>Upload Excel / Paste</span>
+        </button>
+
+        <!-- Clear All Storage Button -->
+        <button
+          type="button"
+          id="btnOpenClearModal"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          title="Clear all saved data, statuses, remarks, and session cache for this page"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+          <span>Clear All</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- EMPTY / ZERO STATE (No auto-loaded fake sample data) -->
+    <section id="emptyStateSection" class="bg-white border border-slate-200 rounded-xl p-8 sm:p-12">
+      <div
+        id="inlineDropzone"
+        class="max-w-3xl mx-auto border-2 border-dashed border-slate-300 rounded-xl p-8 sm:p-10 text-center transition-colors cursor-pointer hover:border-blue-500 hover:bg-slate-50/70"
+      >
+        <div class="w-12 h-12 mx-auto rounded-xl bg-slate-100 text-[#0f2e59] flex items-center justify-center mb-4">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <h2 class="font-display text-xl font-bold text-slate-900">Upload Excel to Generate Analytics</h2>
+        <p class="text-sm text-slate-600 mt-2 max-w-xl mx-auto">
+          Drop one or more GSPN Excel (<code class="font-mono text-xs text-slate-800">.xlsx</code>, <code class="font-mono text-xs text-slate-800">.xls</code>), CSV, or TSV files here — or paste copied GSPN open-call rows directly.
+        </p>
+        <p class="text-xs text-slate-500 mt-3 font-mono">
+          Tracking No · CP Code · CP Name · ASC Ref. No · Requested Date · Service Type · Model Code · Serial No · Customer Name · First Anticipated Date
+        </p>
+
+        <div class="flex flex-wrap items-center justify-center gap-3 mt-6">
+          <button
+            type="button"
+            id="btnEmptyUploadFiles"
+            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-semibold bg-[#0f2e59] hover:bg-[#163d6e] text-white transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
             </svg>
+            <span>Select Excel / CSV Files</span>
+          </button>
+          <button
+            type="button"
+            id="btnEmptyOpenPaste"
+            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <span>Paste Copied Table Data</span>
+          </button>
+          <a
+            href="tools.html"
+            class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-xs font-semibold text-blue-700 hover:bg-blue-50 transition-colors whitespace-nowrap"
+          >
+            <span>Open Extraction Tool &rarr;</span>
+          </a>
+        </div>
+        <input type="file" id="quickFileInput" accept=".xlsx,.xls,.csv,.tsv,.txt" multiple class="hidden" />
+      </div>
+    </section>
+
+    <!-- POPULATED ANALYTICS DASHBOARD (Hidden until data is uploaded or imported) -->
+    <div id="analyticsContent" class="hidden space-y-6">
+
+      <!-- 1. EXECUTIVE KPI STRIP (4 Flat Single-Elevation Cards) -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white border border-slate-200 rounded-xl p-5">
+          <div class="text-xs font-semibold text-slate-500">Total Open Calls</div>
+          <div class="mt-2 flex items-baseline justify-between gap-2">
+            <span class="font-display text-3xl font-bold text-slate-900 tabular-nums" id="kpiTotalCalls">0</span>
+            <span class="text-xs font-mono text-slate-500 tabular-nums" id="kpiFreshMeta">0 fresh (&le;2d)</span>
           </div>
+          <div class="mt-3 w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+            <div id="kpiFreshBar" class="bg-[#0f2e59] h-1.5 rounded-full" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-xl p-5">
+          <div class="text-xs font-semibold text-rose-700">Critical Calls</div>
+          <div class="mt-2 flex items-baseline justify-between gap-2">
+            <span class="font-display text-3xl font-bold text-rose-700 tabular-nums" id="kpiCriticalCalls">0</span>
+            <span class="text-xs font-mono text-rose-600 tabular-nums" id="kpiCriticalPct">0.0%</span>
+          </div>
+          <div class="mt-2 text-xs text-slate-500">First Anticipated Date &lt; Today</div>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-xl p-5">
+          <div class="text-xs font-semibold text-amber-700">High Aging Calls</div>
+          <div class="mt-2 flex items-baseline justify-between gap-2">
+            <span class="font-display text-3xl font-bold text-amber-700 tabular-nums" id="kpiHighAgingCalls">0</span>
+            <span class="text-xs font-mono text-amber-700 tabular-nums" id="kpiHighAgingPct">0.0%</span>
+          </div>
+          <div class="mt-2 text-xs text-slate-500">II/DM &gt;2d · IH/PS &gt;4d · SR &gt;7d · RH &gt;20d</div>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-xl p-5">
+          <div class="text-xs font-semibold text-slate-500">Overall Average Aging</div>
+          <div class="mt-2 flex items-baseline justify-between gap-2">
+            <span class="font-display text-3xl font-bold text-slate-900 tabular-nums" id="kpiAvgAging">0.0</span>
+            <span class="text-xs font-mono text-slate-500 tabular-nums" id="kpiMaxAging">Max 0d</span>
+          </div>
+          <div class="mt-2 text-xs text-slate-500">Days from Requested Date</div>
+        </div>
+      </section>
+
+      <!-- 2. REPORT SUMMARY: PRODUCT-WISE x SERVICE-TYPE-WISE AVERAGE AGING + COUNTS -->
+      <section class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
-            <h1 class="page-title">Reports & Analytics</h1>
-            <p class="page-subtitle">Auto-generated from your extracted data — TAT, Aging, Product breakdown.</p>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="page-content">
-
-      <!-- No data alert -->
-      <div class="section-card" id="reportNoData">
-        <div class="empty-state">
-          <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-          <h3>No Data to Report</h3>
-          <p>Go to <a href="tools.html" style="color:var(--primary); font-weight:700;">Tools</a> and extract data first. Reports are generated automatically.</p>
-        </div>
-      </div>
-
-      <!-- Reports (shown when data exists) -->
-      <div id="reportContent" class="hidden">
-
-        <!-- Summary Stats -->
-        <div class="report-stats-grid" id="summaryStats"></div>
-
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
-
-          <!-- TAT Analysis -->
-          <div class="section-card">
-            <div class="section-header">
-              <div class="section-title-group">
-                <div class="section-icon icon-orange">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
-                  </svg>
-                </div>
-                <div>
-                  <div class="section-title">TAT Breakdown</div>
-                  <div class="section-subtitle">Turn Around Time Distribution</div>
-                </div>
-              </div>
-            </div>
-            <div id="tatBars"></div>
+            <h2 class="font-display text-base font-bold text-slate-900">Product-Wise &amp; Service-Type Summary</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Average Aging (days) · &le; 1.5 Green · 1.5–2.0 Amber · &gt; 2.0 Red
+            </p>
           </div>
 
-          <!-- Product Breakdown -->
-          <div class="section-card">
-            <div class="section-header">
-              <div class="section-title-group">
-                <div class="section-icon icon-blue">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-                  </svg>
-                </div>
-                <div>
-                  <div class="section-title">Product Categories</div>
-                  <div class="section-subtitle">Calls by product type</div>
-                </div>
-              </div>
-            </div>
-            <div class="product-grid" id="productGrid"></div>
-          </div>
-
-        </div>
-
-        <!-- All Data Table -->
-        <div class="section-card">
-          <div class="section-header">
-            <div class="section-title-group">
-              <div class="section-icon icon-green">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-              </div>
-              <div>
-                <div class="section-title">All Extracted Records</div>
-                <div class="section-subtitle" id="allRecordsInfo">Showing all records</div>
-              </div>
-            </div>
-            <div style="display:flex; gap:8px;">
-              <button class="btn-secondary" onclick="exportReportExcel()">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                Export All
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <!-- Summary View Switch -->
+            <div class="inline-flex items-center p-1 bg-slate-100 rounded-lg border border-slate-200">
+              <button
+                type="button"
+                id="btnSummaryModeAvg"
+                class="px-3 py-1 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-sm transition-colors whitespace-nowrap cursor-pointer"
+              >
+                Average Aging
+              </button>
+              <button
+                type="button"
+                id="btnSummaryModeCount"
+                class="px-3 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap cursor-pointer"
+              >
+                Call Counts
               </button>
             </div>
-          </div>
-          <div class="preview-wrapper" style="overflow-x: auto; max-height: 420px; overflow-y: auto;">
-            <table class="preview-table">
-              <thead id="allRecordsHead"></thead>
-              <tbody id="allRecordsBody"></tbody>
-            </table>
+
+            <button
+              type="button"
+              id="btnCopySummaryMail"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#0f2e59] hover:bg-[#163d6e] text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2" />
+              </svg>
+              <span>Copy for Mail</span>
+            </button>
+
+            <button
+              type="button"
+              id="btnDownloadSummaryExcel"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5 text-emerald-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              <span>Download Summary Excel</span>
+            </button>
           </div>
         </div>
 
-      </div><!-- /reportContent -->
+        <div class="p-5 space-y-5">
+          <!-- Average Aging Matrix -->
+          <div id="summaryAvgContainer" class="overflow-x-auto">
+            <table class="avg-aging-table" id="avgAgingTable">
+              <thead>
+                <tr>
+                  <th style="width: 16%;">Average Aging</th>
+                  <th style="width: 14%;">REF</th>
+                  <th style="width: 14%;">WM</th>
+                  <th style="width: 14%;">DTV</th>
+                  <th style="width: 14%;">AC</th>
+                  <th style="width: 14%;">IT</th>
+                  <th style="width: 14%;">Other</th>
+                </tr>
+              </thead>
+              <tbody id="avgAgingBody"></tbody>
+            </table>
+          </div>
 
+          <!-- Call Count Matrix (Shown when toggled) -->
+          <div id="summaryCountContainer" class="overflow-x-auto hidden">
+            <table class="avg-aging-table" id="countMatrixTable">
+              <thead>
+                <tr>
+                  <th style="width: 14%;">Call Count</th>
+                  <th>REF</th>
+                  <th>WM</th>
+                  <th>DTV</th>
+                  <th>AC</th>
+                  <th>IT</th>
+                  <th>Other</th>
+                  <th>Row Total</th>
+                </tr>
+              </thead>
+              <tbody id="countMatrixBody"></tbody>
+            </table>
+          </div>
+
+          <!-- Compact Aging Buckets Strip (Inspired by openPending.html) -->
+          <div class="pt-4 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3" id="agingBucketsStrip"></div>
+        </div>
+      </section>
+
+      <!-- 3. VISUAL ANALYTICS CHARTS (From openPending.html) -->
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-4 no-print">
+        <div class="bg-white border border-slate-200 rounded-xl p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-display text-sm font-bold text-slate-900">Aging Distribution</h2>
+            <span class="text-xs text-slate-500">By Day Buckets</span>
+          </div>
+          <div class="h-52 relative flex items-center justify-center">
+            <canvas id="chartAgingBuckets"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-xl p-5 lg:col-span-2">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-display text-sm font-bold text-slate-900">Product-Wise Pending vs Critical &amp; High Aging</h2>
+            <span class="text-xs text-slate-500">REF · WM · DTV · AC · IT · Other</span>
+          </div>
+          <div class="h-52 relative">
+            <canvas id="chartProductBreakdown"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. SINGLE FORMATTED ACTIONABLE CALLS TABLE WITH TAB FILTERS -->
+      <section class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <!-- Top Bar: Tab Group Filters + Separate Selected/All Export Buttons -->
+        <div class="px-5 py-4 border-b border-slate-200 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <!-- Tab Groups -->
+          <div class="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg border border-slate-200 self-start" role="tablist">
+            <button
+              type="button"
+              data-tab="all"
+              class="tab-filter-btn px-3.5 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm transition-colors whitespace-nowrap cursor-pointer"
+            >
+              All Calls <span class="font-mono text-slate-500 ml-1 tabular-nums" id="tabCountAll">0</span>
+            </button>
+            <button
+              type="button"
+              data-tab="critical"
+              class="tab-filter-btn px-3.5 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap cursor-pointer"
+            >
+              Critical Calls <span class="font-mono text-rose-600 ml-1 tabular-nums" id="tabCountCritical">0</span>
+            </button>
+            <button
+              type="button"
+              data-tab="highAging"
+              class="tab-filter-btn px-3.5 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap cursor-pointer"
+            >
+              High Aging Calls <span class="font-mono text-amber-700 ml-1 tabular-nums" id="tabCountHighAging">0</span>
+            </button>
+          </div>
+
+          <!-- Separate Explicit Copy & Download Excel Controls (Selected vs All) -->
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <button
+              type="button"
+              id="btnCopySelected"
+              disabled
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <span>Copy Selected (<span class="tabular-nums" id="countCopySelected">0</span>)</span>
+            </button>
+            <button
+              type="button"
+              id="btnCopyAll"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <span>Copy All (<span class="tabular-nums" id="countCopyAll">0</span>)</span>
+            </button>
+            <button
+              type="button"
+              id="btnExportSelected"
+              disabled
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <span>Export Selected (<span class="tabular-nums" id="countExportSelected">0</span>)</span>
+            </button>
+            <button
+              type="button"
+              id="btnExportAll"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#0f2e59] hover:bg-[#163d6e] text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <span>Export All (<span class="tabular-nums" id="countExportAll">0</span>)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Secondary Search & Dropdown Filters -->
+        <div class="px-5 py-3 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 no-print">
+          <div class="flex flex-wrap items-center gap-2.5 flex-1 min-w-[240px]">
+            <div class="relative flex-1 min-w-[210px] max-w-sm">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <input
+                type="text"
+                id="filterSearchInput"
+                placeholder="Search ASC Ref, Model, Serial, Customer, Remarks..."
+                class="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:border-blue-600"
+              />
+            </div>
+
+            <select id="filterProductSelect" class="text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-700 font-medium focus:outline-none focus:border-blue-600">
+              <option value="ALL">All Products</option>
+              <option value="REF">REF</option>
+              <option value="WM">WM</option>
+              <option value="DTV">DTV</option>
+              <option value="AC">AC</option>
+              <option value="IT">IT</option>
+              <option value="Other">Other</option>
+            </select>
+
+            <select id="filterServiceSelect" class="text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-700 font-medium focus:outline-none focus:border-blue-600">
+              <option value="ALL">All Service Types</option>
+              <option value="IH/PS">IH / PS</option>
+              <option value="IIDM">II / DM</option>
+              <option value="CC/CI">CC / CI</option>
+              <option value="SR">Stock Repair (SR)</option>
+              <option value="RH">Return Handling (RH)</option>
+            </select>
+
+            <select id="filterStatusSelect" class="text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-700 font-medium focus:outline-none focus:border-blue-600">
+              <option value="ALL">All Current Statuses</option>
+              <option value="__UNSET__">Not Set (Blank)</option>
+              <option value="Part Pending">Part Pending</option>
+              <option value="Eng Assign">Eng Assign</option>
+              <option value="Pending At Brand">Pending At Brand</option>
+              <option value="Approval">Approval</option>
+              <option value="VOC">VOC</option>
+              <option value="RC">RC</option>
+              <option value="GD">GD</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+          </div>
+
+          <div class="text-xs text-slate-500 font-medium whitespace-nowrap tabular-nums" id="tableShowingMeta">
+            Showing 0 of 0 calls
+          </div>
+        </div>
+
+        <!-- Bounded Scrollable Table Container -->
+        <div class="overflow-x-auto overflow-y-auto max-h-[600px] grid-scroll">
+          <table class="calls-table" id="formattedCallsTable">
+            <thead>
+              <tr>
+                <th class="w-10 text-center">
+                  <input
+                    type="checkbox"
+                    id="selectAllVisibleCheckbox"
+                    aria-label="Select all visible rows"
+                    class="w-4 h-4 rounded border-slate-300 text-blue-600 cursor-pointer accent-blue-600"
+                  />
+                </th>
+                <th>Type</th>
+                <th>Current Status</th>
+                <th>ASC Ref. No</th>
+                <th>Requested Date</th>
+                <th>Service Type</th>
+                <th class="text-right">Aging</th>
+                <th>Model Code</th>
+                <th>Serial No</th>
+                <th>Customer Name</th>
+                <th>First Anticipated Date</th>
+                <th>Remarks</th>
+              </tr>
+            </thead>
+            <tbody id="formattedCallsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+    </div><!-- /analyticsContent -->
+  </main>
+
+  <!-- MODAL 1: UPLOAD EXCEL / PASTE GSPN DATA -->
+  <div id="uploadModal" class="fixed inset-0 bg-slate-900/55 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden no-print" role="dialog" aria-modal="true" aria-labelledby="uploadModalTitle">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 id="uploadModalTitle" class="font-display text-base font-bold text-slate-900">Upload Excel or Paste GSPN Data</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Supports multi-file .xlsx, .xls, .csv, .tsv uploads or direct copy-paste from GSPN</p>
+        </div>
+        <button type="button" id="btnCloseUploadModal" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors cursor-pointer" aria-label="Close modal">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <!-- File Upload Dropzone -->
+        <div
+          id="modalDropzone"
+          class="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center transition-colors cursor-pointer hover:border-blue-500 hover:bg-slate-50"
+        >
+          <p class="text-sm font-semibold text-slate-800">Click to select Excel / CSV / TSV files or drop them here</p>
+          <p class="text-xs text-slate-500 mt-1">Multiple files will be merged automatically · Saved Status &amp; Remarks re-attach by ASC Ref. No</p>
+          <input type="file" id="modalFileInput" accept=".xlsx,.xls,.csv,.tsv,.txt" multiple class="hidden" />
+        </div>
+
+        <div class="flex items-center gap-3 text-xs text-slate-400">
+          <div class="h-px bg-slate-200 flex-1"></div>
+          <span>OR PASTE COPIED ROWS</span>
+          <div class="h-px bg-slate-200 flex-1"></div>
+        </div>
+
+        <!-- Paste Textarea -->
+        <div>
+          <label for="pasteDataInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
+            Paste Tab-Separated or HTML Table Data
+          </label>
+          <textarea
+            id="pasteDataInput"
+            rows="6"
+            placeholder="Tracking No	CP Code	CP Name	ASC Ref. No	Requested Date	Service Type	Model Code	Serial No	Customer Name	First Anticipated Date"
+            class="w-full p-3 text-xs font-mono bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:bg-white focus:border-blue-600"
+          ></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-2">
+          <button
+            type="button"
+            id="btnCancelUploadModal"
+            class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 transition-colors cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            id="btnParsePastedData"
+            class="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-[#0f2e59] hover:bg-[#163d6e] transition-colors cursor-pointer"
+          >
+            Analyze Pasted Data
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 
-  <!-- BOTTOM NAVBAR -->
-  <nav class="bottom-nav glass-nav" id="bottomNav">
+  <!-- MODAL 2: CLEAR ALL CONFIRMATION (No native window.confirm) -->
+  <div id="clearConfirmModal" class="fixed inset-0 bg-slate-900/55 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden no-print" role="dialog" aria-modal="true" aria-labelledby="clearModalTitle">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden">
+      <div class="p-5">
+        <h3 id="clearModalTitle" class="font-display text-base font-bold text-slate-900">Clear All Session Storage?</h3>
+        <p class="text-xs text-slate-600 mt-2 leading-relaxed">
+          This will permanently remove the uploaded call dataset, all saved Current Status selections, all edited Remarks, and any imported session data stored in this browser for Reports &amp; Analytics.
+        </p>
+        <div class="flex items-center justify-end gap-2.5 mt-5">
+          <button
+            type="button"
+            id="btnCancelClearModal"
+            class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 transition-colors cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            id="btnConfirmClearAll"
+            class="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors cursor-pointer"
+          >
+            Clear All Storage
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAVBAR (Mobile) -->
+  <nav class="bottom-nav glass-nav no-print" id="bottomNav">
     <div class="bottom-nav-inner">
-      <a href="index.html" class="bottom-nav-item" id="navHome">
+      <a href="index.html" class="bottom-nav-item" id="navHomeMobile">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>
         </svg>
         <span>Home</span>
       </a>
-      <a href="tools.html" class="bottom-nav-item" id="navTools">
+      <a href="tools.html" class="bottom-nav-item" id="navToolsMobile">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
         </svg>
         <span>Tools</span>
       </a>
-      <a href="openPending.html" class="bottom-nav-item" id="navMaster">
+      <a href="openPending.html" class="bottom-nav-item" id="navMasterMobile">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
         </svg>
         <span>Master</span>
       </a>
-      <a href="reports.html" class="bottom-nav-item active" id="navSvcReports">
+      <a href="reports.html" class="bottom-nav-item active" id="navSvcReportsMobile">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
         </svg>
         <span>SVC</span>
       </a>
-      <a href="Context.html" class="bottom-nav-item" id="navContext">
+      <a href="Context.html" class="bottom-nav-item" id="navContextMobile">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
         </svg>
@@ -399,8 +945,7 @@
   </nav>
 
   <script src="assets/js/core.js"></script>
-  <script src="assets/js/excel.js"></script>
-  <script src="assets/js/reports.js"></script>
   <script src="assets/js/main.js"></script>
+  <script src="assets/js/reports.js"></script>
 </body>
 </html>

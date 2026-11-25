@@ -173,6 +173,50 @@ function applySelectedTemplate() {
     combinedState.columns = cols;
     combinedState.data = sourceRecords.map(function(r) { return Object.assign({}, r); });
 
+  } else if (combinedState.template === 'ENG_NAME') {
+    // Eng Name 3-column template: No., Service Order No., Engineer ("-" if unavailable)
+    combinedState.columns = ['No.', 'Service Order No.', 'Engineer'];
+    combinedState.data = raw.map(function(r, idx) {
+      var row = {};
+      if (r['_isMerged']) row['_isMerged'] = true;
+
+      row['No.'] = idx + 1;
+
+      var soVal = (r['Service Order No.'] || r['Service Order No'] || r['SO No'] || '').toString().replace(/\s*Edit\s*$/i, '').trim();
+      if (!soVal || !/^4\d{9}$/.test(soVal)) {
+        var candidates = [
+          r['Service Order No.'],
+          r['Service Order No'],
+          r['ASC Job No'],
+          r['ASC_JOB_NO'],
+          r['Tracking No'],
+          r['ASC Ref. No'],
+          r['Customer No'],
+          r['SO No']
+        ];
+        for (var c = 0; c < candidates.length; c++) {
+          var cand = (candidates[c] || '').toString().trim();
+          var m = cand.match(/\b(4\d{9})\b/);
+          if (m) {
+            soVal = m[1];
+            break;
+          }
+        }
+      }
+      if (!soVal) {
+        soVal = (r['Service Order No.'] || r['Service Order No'] || r['ASC Job No'] || r['Tracking No'] || r['SO No'] || '').toString().replace(/\s*Edit\s*$/i, '').trim();
+      }
+      row['Service Order No.'] = soVal;
+
+      var engRaw = (r['Engineer'] || r['Engineer Name'] || r['Eng Name'] || r['Technician'] || '').toString().trim();
+      if (!engRaw || /^(-|n\/a|na|null|undefined)$/i.test(engRaw)) {
+        engRaw = '-';
+      }
+      row['Engineer'] = engRaw;
+
+      return row;
+    });
+
   } else if (combinedState.template === 'GGN_STANDARD' || combinedState.template === 'GGN_OPEN_PENDING' || combinedState.template === 'GGN Standerd') {
     // Standard Samsung GGN Standerd 28-column template
     combinedState.columns = MASTER_COLUMNS_GGN.slice();
@@ -392,7 +436,11 @@ function selectCombinedTemplate(templateName, cardEl) {
     saveState();
     var displayName = (templateName === 'GGN_STANDARD' || templateName === 'GGN_OPEN_PENDING' || templateName === 'GGN Standerd')
       ? 'GGN Standerd'
-      : (templateName.indexOf('CUSTOM_') === 0 ? 'Custom Template' : templateName);
+      : (templateName === 'ENG_NAME'
+        ? 'Eng Name'
+        : (templateName === 'RAW_DATA'
+          ? 'Raw Data'
+          : (templateName.indexOf('CUSTOM_') === 0 ? 'Custom Template' : templateName)));
     showToast('Applied template: ' + displayName, 'success');
   }
 }
@@ -410,12 +458,16 @@ function scrollToTop() { window.scrollTo({ top: 0, behavior: 'smooth' }); }
 // EXTRACTION & COMBINATION
 // ═══════════════════════════════════════════════════════════════════════════════
 function extractAllCombined() {
+  var mlCheckbox = document.getElementById('toggleManagementLite');
+  var includeMl = mlCheckbox ? Boolean(mlCheckbox.checked) : true;
   var raw2 = (document.getElementById('inputStep2') || {}).value || '';
-  var raw3 = (document.getElementById('inputStep3') || {}).value || '';
+  var raw3 = includeMl ? ((document.getElementById('inputStep3') || {}).value || '') : '';
   var t2 = raw2.trim(), t3 = raw3.trim();
 
   if (!t2 && !t3) {
-    setStatus('globalStatusBar', 'globalStatusText', 'error', 'Please paste data into at least one step first.');
+    setStatus('globalStatusBar', 'globalStatusText', 'error', includeMl
+      ? 'Please paste data into Step 1 or Step 2 first.'
+      : 'Please paste Print Text Data into Step 1 first.');
     showToast('No data to extract.', 'error');
     return;
   }
@@ -430,8 +482,8 @@ function extractAllCombined() {
       var res2 = parsePrintCommandText(t2);
       if (res2 && res2.data) pcRecords = pcRecords.concat(res2.data);
     }
-    // Step 2: Management Lite Data
-    if (t3) {
+    // Step 2: Management Lite Data (only when Show - Management Lite is enabled)
+    if (includeMl && t3) {
       var res3 = parseManagementLiteText(t3);
       if (res3 && res3.data) mlRecords = res3.data;
     }
@@ -622,7 +674,12 @@ function restoreState() {
       var in2 = document.getElementById('inputStep2');
       var in3 = document.getElementById('inputStep3');
       if (in2 && saved.inputs.step2) in2.value = saved.inputs.step2;
-      if (in3 && saved.inputs.step3) in3.value = saved.inputs.step3;
+      if (in3 && saved.inputs.step3) {
+        in3.value = saved.inputs.step3;
+        if (saved.inputs.step3.trim()) {
+          onToggleManagementLite(true);
+        }
+      }
     }
 
     if (saved.template) {
@@ -670,7 +727,11 @@ function clearAllInputs() {
     localStorage.removeItem(LS_KEY);
     localStorage.removeItem('gspn_extracted_data');
   } catch(e) {}
-  setStatus('globalStatusBar', 'globalStatusText', 'idle', 'Paste data into Step 1 or Step 2 below, then click Extract & Combine Data.');
+  var mlCb = document.getElementById('toggleManagementLite');
+  var showMl = mlCb ? Boolean(mlCb.checked) : false;
+  setStatus('globalStatusBar', 'globalStatusText', 'idle', showMl
+    ? 'Paste data into Step 1 or Step 2 below, then click Extract & Combine Data.'
+    : 'Paste data into Step 1 below, then click Extract & Combine Data.');
   hideElement('combinedResultsSection');
   toggleBtn('btnExportCombined', false);
   toggleBtn('btnCopyCombined', false);
@@ -927,8 +988,659 @@ function toggleBtn(btnId, enabled) {
 function hideElement(id) { var el = document.getElementById(id); if (el) el.classList.add('hidden'); }
 function showElement(id) { var el = document.getElementById(id); if (el) el.classList.remove('hidden'); }
 
+// ═══════════════════════════════════════════════════════════════════════════════
+// TAB GROUP ("Extract" | "Merge File") & "Show - Management Lite" TOGGLE
+// ═══════════════════════════════════════════════════════════════════════════════
+function switchToolsTab(tab) {
+  var isMerge = tab === 'merge';
+  var extractPanel = document.getElementById('extractTabPanel');
+  var mergePanel = document.getElementById('mergeFileTabPanel');
+  var extractControls = document.getElementById('extractModeControls');
+  var btnExtract = document.getElementById('tabBtnExtract');
+  var btnMerge = document.getElementById('tabBtnMerge');
+
+  if (extractPanel) extractPanel.classList.toggle('hidden', isMerge);
+  if (mergePanel) mergePanel.classList.toggle('hidden', !isMerge);
+  if (extractControls) extractControls.classList.toggle('hidden', isMerge);
+
+  if (btnExtract) {
+    btnExtract.classList.toggle('active', !isMerge);
+    btnExtract.setAttribute('aria-selected', String(!isMerge));
+  }
+  if (btnMerge) {
+    btnMerge.classList.toggle('active', isMerge);
+    btnMerge.setAttribute('aria-selected', String(isMerge));
+  }
+}
+
+function onToggleManagementLite(checked) {
+  var isChecked = Boolean(checked);
+  var cb = document.getElementById('toggleManagementLite');
+  var label = document.getElementById('mlToggleLabel');
+  var grid = document.getElementById('extractStepsGrid');
+  var step2Card = document.getElementById('stepCardManagementLite');
+
+  if (cb && cb.checked !== isChecked) cb.checked = isChecked;
+  if (label) label.classList.toggle('is-checked', isChecked);
+  if (grid) grid.classList.toggle('single-step', !isChecked);
+  if (step2Card) step2Card.classList.toggle('hidden', !isChecked);
+
+  // Update idle hint if no extracted dataset yet
+  if (!combinedState.data || combinedState.data.length === 0) {
+    setStatus('globalStatusBar', 'globalStatusText', 'idle', isChecked
+      ? 'Paste data into Step 1 or Step 2 below, then click Extract & Combine Data.'
+      : 'Paste data into Step 1 below, then click Extract & Combine Data.');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// MERGE FILE ENGINE (SESSION-ONLY IN-MEMORY, HEADER-TO-HEADER MATCHING)
+// ═══════════════════════════════════════════════════════════════════════════════
+var mergeSessionState = {
+  sources: [],    // [{ id, name, headers, rows, rowCount, colCount }]
+  columns: [],    // Canonical merged header list
+  rows: [],       // Array of row objects aligned header-to-header
+  nextId: 1
+};
+
+var mergePasteCloseTimer = null;
+
+function normalizeMergeHeader(header) {
+  return String(header || '')
+    .replace(/^\uFEFF/, '')
+    .replace(/\u00A0/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function parseDelimitedTextToGridMerge(rawText) {
+  if (!rawText || !String(rawText).trim()) return [];
+  var text = String(rawText).replace(/^\uFEFF/, '');
+
+  // Support HTML tables (e.g. .xls HTML exports or rich copied tables)
+  if (/<table[\s>]/i.test(text) && /<tr[\s>]/i.test(text) && typeof DOMParser !== 'undefined') {
+    try {
+      var doc = new DOMParser().parseFromString(text, 'text/html');
+      var trs = doc.querySelectorAll('table tr');
+      if (trs.length > 0) {
+        var htmlGrid = [];
+        trs.forEach(function(tr) {
+          var rowArr = [];
+          tr.querySelectorAll('th, td').forEach(function(cell) {
+            rowArr.push((cell.textContent || '').replace(/\u00A0/g, ' ').replace(/\s+/g, ' ').trim());
+          });
+          if (rowArr.some(function(v) { return v !== ''; })) {
+            htmlGrid.push(rowArr);
+          }
+        });
+        if (htmlGrid.length > 0) return htmlGrid;
+      }
+    } catch (e) {}
+  }
+
+  var normalized = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  var nonEmptyLines = normalized.split('\n').filter(function(l) { return l.trim() !== ''; });
+  if (nonEmptyLines.length === 0) return [];
+
+  // Detect delimiter from first non-empty line
+  var firstLine = nonEmptyLines[0];
+  var tabCount = (firstLine.match(/\t/g) || []).length;
+  var commaCount = (firstLine.match(/,/g) || []).length;
+  var semiCount = (firstLine.match(/;/g) || []).length;
+  var delim = '\t';
+  if (tabCount > 0) {
+    delim = '\t';
+  } else if (commaCount >= semiCount && commaCount > 0) {
+    delim = ',';
+  } else if (semiCount > 0) {
+    delim = ';';
+  }
+
+  // RFC-4180 quote-aware parser
+  var rows = [];
+  var curRow = [];
+  var curCell = '';
+  var inQuotes = false;
+
+  for (var i = 0; i < normalized.length; i++) {
+    var ch = normalized[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (normalized[i + 1] === '"') {
+          curCell += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        curCell += ch;
+      }
+    } else if (ch === '"' && curCell.length === 0) {
+      inQuotes = true;
+    } else if (ch === delim) {
+      curRow.push(curCell.trim());
+      curCell = '';
+    } else if (ch === '\n') {
+      curRow.push(curCell.trim());
+      if (curRow.some(function(v) { return v !== ''; })) {
+        rows.push(curRow);
+      }
+      curRow = [];
+      curCell = '';
+    } else {
+      curCell += ch;
+    }
+  }
+  curRow.push(curCell.trim());
+  if (curRow.some(function(v) { return v !== ''; })) {
+    rows.push(curRow);
+  }
+
+  return rows;
+}
+
+function gridToMergeSource(grid, name) {
+  if (!Array.isArray(grid) || grid.length === 0) return null;
+
+  // Find first non-empty row as header row
+  var headerIdx = -1;
+  for (var i = 0; i < grid.length; i++) {
+    if (Array.isArray(grid[i]) && grid[i].some(function(cell) { return String(cell || '').trim() !== ''; })) {
+      headerIdx = i;
+      break;
+    }
+  }
+  if (headerIdx === -1) return null;
+
+  var rawHeaderRow = grid[headerIdx];
+  var maxCols = rawHeaderRow.length;
+  for (var r = headerIdx + 1; r < grid.length; r++) {
+    if (Array.isArray(grid[r]) && grid[r].length > maxCols) {
+      maxCols = grid[r].length;
+    }
+  }
+
+  // Build cleaned unique headers for this source
+  var headers = [];
+  var localCounts = {};
+  for (var c = 0; c < maxCols; c++) {
+    var rawH = String(rawHeaderRow[c] !== undefined && rawHeaderRow[c] !== null ? rawHeaderRow[c] : '')
+      .replace(/^\uFEFF/, '')
+      .replace(/\u00A0/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    // Check if column has any non-empty values in data rows if header is empty
+    if (!rawH) {
+      var hasData = false;
+      for (var d = headerIdx + 1; d < grid.length; d++) {
+        if (grid[d] && String(grid[d][c] || '').trim() !== '') {
+          hasData = true;
+          break;
+        }
+      }
+      if (!hasData) {
+        headers.push('');
+        continue;
+      }
+      rawH = 'Column ' + (c + 1);
+    }
+
+    var normH = normalizeMergeHeader(rawH);
+    localCounts[normH] = (localCounts[normH] || 0) + 1;
+    var finalH = localCounts[normH] > 1 ? (rawH + ' (' + localCounts[normH] + ')') : rawH;
+    headers.push(finalH);
+  }
+
+  var activeCols = [];
+  for (var idx = 0; idx < headers.length; idx++) {
+    if (headers[idx] !== '') activeCols.push({ index: idx, name: headers[idx] });
+  }
+  if (activeCols.length === 0) return null;
+
+  var dataRows = [];
+  for (var rIdx = headerIdx + 1; rIdx < grid.length; rIdx++) {
+    var rawRow = grid[rIdx];
+    if (!Array.isArray(rawRow)) continue;
+    var obj = {};
+    var hasValue = false;
+    for (var k = 0; k < activeCols.length; k++) {
+      var colMeta = activeCols[k];
+      var val = rawRow[colMeta.index];
+      var strVal = (val !== undefined && val !== null) ? String(val).replace(/\u00A0/g, ' ').trim() : '';
+      if (strVal !== '') hasValue = true;
+      obj[colMeta.name] = strVal;
+    }
+    if (hasValue) dataRows.push(obj);
+  }
+
+  if (dataRows.length === 0) return null;
+
+  return {
+    id: 'src_' + (mergeSessionState.nextId++),
+    name: name || ('Source ' + mergeSessionState.sources.length + 1),
+    headers: activeCols.map(function(c) { return c.name; }),
+    rows: dataRows,
+    rowCount: dataRows.length,
+    colCount: activeCols.length
+  };
+}
+
+function mergeSourcesHeaderToHeader(sources) {
+  var canonicalCols = [];
+  var normToCanonical = {};
+
+  for (var s = 0; s < sources.length; s++) {
+    var srcHeaders = sources[s].headers || [];
+    for (var h = 0; h < srcHeaders.length; h++) {
+      var display = srcHeaders[h];
+      var norm = normalizeMergeHeader(display);
+      if (!norm) continue;
+      if (!normToCanonical[norm]) {
+        normToCanonical[norm] = display;
+        canonicalCols.push(display);
+      }
+    }
+  }
+
+  var mergedRows = [];
+  for (var sIdx = 0; sIdx < sources.length; sIdx++) {
+    var src = sources[sIdx];
+    var headerMap = {};
+    for (var hi = 0; hi < src.headers.length; hi++) {
+      var sh = src.headers[hi];
+      var canonical = normToCanonical[normalizeMergeHeader(sh)];
+      if (canonical) headerMap[sh] = canonical;
+    }
+
+    for (var rIdx = 0; rIdx < src.rows.length; rIdx++) {
+      var srcRow = src.rows[rIdx];
+      var outRow = {};
+      for (var cIdx = 0; cIdx < canonicalCols.length; cIdx++) {
+        outRow[canonicalCols[cIdx]] = '';
+      }
+      for (var key in srcRow) {
+        if (Object.prototype.hasOwnProperty.call(srcRow, key) && headerMap[key]) {
+          outRow[headerMap[key]] = srcRow[key];
+        }
+      }
+      mergedRows.push(outRow);
+    }
+  }
+
+  return { columns: canonicalCols, rows: mergedRows };
+}
+
+function rebuildMergedDataset() {
+  var result = mergeSourcesHeaderToHeader(mergeSessionState.sources);
+  mergeSessionState.columns = result.columns;
+  mergeSessionState.rows = result.rows;
+  renderMergeUI();
+}
+
+function renderMergeUI() {
+  var countBadge = document.getElementById('mergeTabCountBadge');
+  var sourcesWrap = document.getElementById('mergeSourcesWrap');
+  var sourcesList = document.getElementById('mergeSourcesList');
+  var clearBtn = document.getElementById('btnMergeClearSession');
+  var resultsSection = document.getElementById('mergeResultsSection');
+
+  var srcCount = mergeSessionState.sources.length;
+  var hasData = srcCount > 0 && mergeSessionState.rows.length > 0;
+
+  if (countBadge) {
+    countBadge.textContent = String(srcCount);
+    countBadge.classList.toggle('hidden', srcCount === 0);
+  }
+  if (clearBtn) clearBtn.classList.toggle('hidden', !hasData);
+  if (sourcesWrap) sourcesWrap.classList.toggle('hidden', srcCount === 0);
+  if (resultsSection) resultsSection.classList.toggle('hidden', !hasData);
+
+  if (sourcesList) {
+    sourcesList.innerHTML = mergeSessionState.sources.map(function(src) {
+      return '<div class="merge-source-chip">'
+        + '<span style="font-weight:700;">' + escapeHtml(src.name) + '</span>'
+        + '<span class="merge-source-chip-meta">' + src.rowCount + ' rows &middot; ' + src.colCount + ' cols</span>'
+        + '<button type="button" class="merge-source-remove" onclick="removeMergeSource(\'' + src.id + '\')" title="Remove source" aria-label="Remove ' + escapeHtml(src.name) + '">✕</button>'
+        + '</div>';
+    }).join('');
+  }
+
+  if (hasData) {
+    renderMergePreview();
+  }
+}
+
+function renderMergePreview() {
+  var thead = document.getElementById('mergePreviewHead');
+  var tbody = document.getElementById('mergePreviewBody');
+  var info = document.getElementById('mergePreviewInfo');
+  var searchEl = document.getElementById('mergeSearchBox');
+  if (!thead || !tbody) return;
+
+  var cols = mergeSessionState.columns;
+  var allRows = mergeSessionState.rows;
+  var query = searchEl ? searchEl.value.toLowerCase().trim() : '';
+
+  var displayRows = allRows;
+  if (query) {
+    displayRows = allRows.filter(function(row) {
+      return cols.some(function(col) {
+        return String(row[col] || '').toLowerCase().indexOf(query) !== -1;
+      });
+    });
+  }
+
+  var hHTML = '<tr><th style="font-size:10px;color:#94a3b8;font-weight:600;width:40px;text-align:center;">#</th>';
+  for (var c = 0; c < cols.length; c++) {
+    hHTML += '<th style="white-space:nowrap;">' + escapeHtml(cols[c]) + '</th>';
+  }
+  hHTML += '</tr>';
+  thead.innerHTML = hHTML;
+
+  // Render up to 1000 rows in DOM preview for snappy performance (full dataset is always copied/downloaded/analyzed)
+  var previewLimit = Math.min(displayRows.length, 1000);
+  var bHTML = '';
+  for (var r = 0; r < previewLimit; r++) {
+    bHTML += '<tr>';
+    bHTML += '<td style="text-align:center;font-size:10px;color:#94a3b8;font-weight:600;background:rgba(241,245,249,0.7);border-right:1px solid #e2e8f0;">' + (r + 1) + '</td>';
+    for (var ci = 0; ci < cols.length; ci++) {
+      var val = displayRows[r][cols[ci]];
+      bHTML += '<td>' + escapeHtml(val !== undefined && val !== null ? String(val) : '') + '</td>';
+    }
+    bHTML += '</tr>';
+  }
+  if (displayRows.length > previewLimit) {
+    bHTML += '<tr><td colspan="' + (cols.length + 1) + '" style="text-align:center;padding:12px;color:#64748b;font-weight:600;background:#f8fafc;">Showing first ' + previewLimit + ' of ' + displayRows.length + ' rows in preview &mdash; Copy, Download Excel &amp; Analyze in Reports include all ' + allRows.length + ' rows.</td></tr>';
+  }
+  tbody.innerHTML = bHTML;
+
+  if (info) {
+    var srcLabel = mergeSessionState.sources.length + ' file' + (mergeSessionState.sources.length > 1 ? 's' : '');
+    var rowLabel = query
+      ? (displayRows.length + '/' + allRows.length + ' rows shown')
+      : (allRows.length + ' merged rows');
+    info.textContent = rowLabel + ' · ' + cols.length + ' matched headers · ' + srcLabel + ' · Session-only';
+  }
+}
+
+async function handleMergeFiles(fileList) {
+  var files = Array.from(fileList || []);
+  if (files.length === 0) return;
+
+  var addedCount = 0;
+  var addedRows = 0;
+
+  for (var i = 0; i < files.length; i++) {
+    var file = files[i];
+    var ext = (file.name.split('.').pop() || '').toLowerCase();
+    var grid = [];
+
+    try {
+      if ((ext === 'xlsx' || ext === 'xls') && typeof XLSX !== 'undefined') {
+        var buf = await file.arrayBuffer();
+        var wb = XLSX.read(buf, { type: 'array', cellDates: false });
+        var firstSheetName = wb.SheetNames && wb.SheetNames[0];
+        if (firstSheetName) {
+          grid = XLSX.utils.sheet_to_json(wb.Sheets[firstSheetName], { header: 1, defval: '', raw: false });
+        }
+        // Fallback if .xls file is actually HTML table markup
+        if (!grid || grid.length <= 1) {
+          var fallbackText = await file.text();
+          grid = parseDelimitedTextToGridMerge(fallbackText);
+        }
+      } else {
+        var text = await file.text();
+        grid = parseDelimitedTextToGridMerge(text);
+      }
+    } catch (err) {
+      console.error('[MergeFile]', file.name, err);
+    }
+
+    var src = gridToMergeSource(grid, file.name);
+    if (src) {
+      mergeSessionState.sources.push(src);
+      addedCount++;
+      addedRows += src.rowCount;
+    }
+  }
+
+  var fileInput = document.getElementById('mergeFileInput');
+  if (fileInput) fileInput.value = '';
+
+  if (addedCount === 0) {
+    showToast('No valid header & data rows found in selected file(s).', 'error');
+    return;
+  }
+
+  rebuildMergedDataset();
+  showToast('Merged ' + addedCount + ' file' + (addedCount > 1 ? 's' : '') + ' (+' + addedRows + ' rows) header-to-header!', 'success');
+}
+
+function openMergePasteModal() {
+  var modal = document.getElementById('mergePasteModal');
+  var ta = document.getElementById('mergePasteTextarea');
+  if (!modal) return;
+  if (mergePasteCloseTimer) { clearTimeout(mergePasteCloseTimer); mergePasteCloseTimer = null; }
+  modal.classList.add('is-open');
+  requestAnimationFrame(function() {
+    modal.classList.add('is-visible');
+  });
+  if (ta) setTimeout(function() { ta.focus(); }, 120);
+}
+
+function closeMergePasteModal() {
+  var modal = document.getElementById('mergePasteModal');
+  if (!modal || !modal.classList.contains('is-open')) return;
+  modal.classList.remove('is-visible');
+  mergePasteCloseTimer = setTimeout(function() {
+    modal.classList.remove('is-open');
+    mergePasteCloseTimer = null;
+  }, 180);
+}
+
+function submitMergePasteData() {
+  var ta = document.getElementById('mergePasteTextarea');
+  var labelInput = document.getElementById('mergePasteLabel');
+  var rawText = ta ? ta.value : '';
+
+  if (!rawText || !rawText.trim()) {
+    if (ta) {
+      ta.classList.remove('is-error');
+      void ta.offsetWidth;
+      ta.classList.add('is-error');
+      setTimeout(function() { ta.classList.remove('is-error'); }, 700);
+      ta.focus();
+    }
+    showToast('Please paste tabular data with a header row first.', 'error');
+    return;
+  }
+
+  var grid = parseDelimitedTextToGridMerge(rawText);
+  var defaultName = 'Pasted Batch ' + (mergeSessionState.sources.length + 1);
+  var label = (labelInput && labelInput.value.trim()) ? labelInput.value.trim() : defaultName;
+  var src = gridToMergeSource(grid, label);
+
+  if (!src) {
+    showToast('Need at least 1 header row and 1 data row to merge.', 'error');
+    return;
+  }
+
+  mergeSessionState.sources.push(src);
+  rebuildMergedDataset();
+
+  if (ta) ta.value = '';
+  if (labelInput) labelInput.value = '';
+  closeMergePasteModal();
+  showToast('Added "' + src.name + '" (+' + src.rowCount + ' rows) to merged session!', 'success');
+}
+
+function removeMergeSource(sourceId) {
+  mergeSessionState.sources = mergeSessionState.sources.filter(function(s) { return s.id !== sourceId; });
+  rebuildMergedDataset();
+  showToast('Removed source from session.', 'idle');
+}
+
+function clearMergeSession() {
+  mergeSessionState.sources = [];
+  mergeSessionState.columns = [];
+  mergeSessionState.rows = [];
+  var searchEl = document.getElementById('mergeSearchBox');
+  if (searchEl) searchEl.value = '';
+  renderMergeUI();
+  showToast('Cleared Merge File session.', 'idle');
+}
+
+async function copyMergedFile() {
+  if (!mergeSessionState.rows.length || !mergeSessionState.columns.length) return;
+  var cols = mergeSessionState.columns;
+  var rows = mergeSessionState.rows;
+  var lines = [cols.join('\t')];
+
+  for (var r = 0; r < rows.length; r++) {
+    var cells = [];
+    for (var c = 0; c < cols.length; c++) {
+      var val = rows[r][cols[c]];
+      var str = (val !== undefined && val !== null) ? String(val).replace(/[\t\r\n]+/g, ' ') : '';
+      cells.push(str);
+    }
+    lines.push(cells.join('\t'));
+  }
+
+  var text = lines.join('\n');
+  var ok = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    ok = true;
+  } catch (err) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+  showToast(ok ? ('Copied ' + rows.length + ' merged row(s) to clipboard!') : 'Failed to copy merged data.', ok ? 'success' : 'error');
+}
+
+function downloadMergedExcel() {
+  if (!mergeSessionState.rows.length || !mergeSessionState.columns.length) return;
+  var cols = mergeSessionState.columns;
+  var rows = mergeSessionState.rows;
+  var stamp = typeof getTimestamp === 'function' ? getTimestamp() : new Date().toISOString().slice(0, 10);
+
+  if (typeof XLSX !== 'undefined') {
+    var aoa = [cols];
+    for (var r = 0; r < rows.length; r++) {
+      var line = [];
+      for (var c = 0; c < cols.length; c++) {
+        line.push(rows[r][cols[c]] !== undefined && rows[r][cols[c]] !== null ? String(rows[r][cols[c]]) : '');
+      }
+      aoa.push(line);
+    }
+    var ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = cols.map(function(col) { return { wch: Math.max(14, Math.min(34, col.length + 6)) }; });
+    var wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Merged Data');
+    XLSX.writeFile(wb, 'GSPN_Merged_Files_' + stamp + '.xlsx');
+    showToast('Downloaded merged Excel (' + rows.length + ' rows, ' + cols.length + ' cols)!', 'success');
+  } else if (typeof downloadExcel === 'function') {
+    downloadExcel(cols, rows, 'GSPN_Merged_Files', 'RAW_DATA');
+    showToast('Downloaded merged Excel (' + rows.length + ' rows)!', 'success');
+  }
+}
+
+function analyzeMergedInReports() {
+  if (!mergeSessionState.rows.length || !mergeSessionState.columns.length) {
+    showToast('Merge at least one file first to analyze in Reports.', 'error');
+    return;
+  }
+  var srcNames = mergeSessionState.sources.map(function(s) { return s.name; });
+  var sourceSummary = srcNames.length === 1
+    ? ('Merged: ' + srcNames[0])
+    : ('Merged ' + srcNames.length + ' Files');
+
+  try {
+    sessionStorage.setItem('gspn_reports_handoff', JSON.stringify({
+      columns: mergeSessionState.columns,
+      data: mergeSessionState.rows,
+      source: sourceSummary,
+      timestamp: new Date().toISOString()
+    }));
+  } catch (e) {
+    showToast('Merged dataset is too large for browser session transfer. Download Excel and upload in Reports.', 'error');
+    return;
+  }
+  window.location.href = 'reports.html';
+}
+
+function initMergeDropzoneAndModal() {
+  var dropzone = document.getElementById('mergeDropzone');
+  var fileInput = document.getElementById('mergeFileInput');
+  var selectBtn = document.getElementById('btnMergeSelectFiles');
+  var pasteModal = document.getElementById('mergePasteModal');
+
+  if (selectBtn && fileInput) {
+    selectBtn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      fileInput.click();
+    });
+  }
+
+  if (dropzone && fileInput) {
+    dropzone.addEventListener('click', function(e) {
+      if (e.target.closest('button') || e.target.closest('a')) return;
+      fileInput.click();
+    });
+    dropzone.addEventListener('dragover', function(e) {
+      e.preventDefault();
+      dropzone.classList.add('is-dragover');
+    });
+    dropzone.addEventListener('dragleave', function() {
+      dropzone.classList.remove('is-dragover');
+    });
+    dropzone.addEventListener('drop', function(e) {
+      e.preventDefault();
+      dropzone.classList.remove('is-dragover');
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        handleMergeFiles(e.dataTransfer.files);
+      }
+    });
+    fileInput.addEventListener('change', function(e) {
+      if (e.target.files && e.target.files.length > 0) {
+        handleMergeFiles(e.target.files);
+      }
+    });
+  }
+
+  if (pasteModal) {
+    pasteModal.addEventListener('click', function(e) {
+      if (e.target === pasteModal) closeMergePasteModal();
+    });
+  }
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && pasteModal && pasteModal.classList.contains('is-open')) {
+      closeMergePasteModal();
+    }
+  });
+}
+
+// Expose pure helpers for automated testing
+window.ToolsMergeEngine = {
+  normalizeMergeHeader: normalizeMergeHeader,
+  parseDelimitedTextToGridMerge: parseDelimitedTextToGridMerge,
+  gridToMergeSource: gridToMergeSource,
+  mergeSourcesHeaderToHeader: mergeSourcesHeaderToHeader,
+  getSessionState: function() { return mergeSessionState; }
+};
+
 // ── DOMContentLoaded ─────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', function() {
+  onToggleManagementLite(false);
+  initMergeDropzoneAndModal();
   restoreState();
   try {
     var tab  = sessionStorage.getItem('gspn_preload_tab');
@@ -936,6 +1648,7 @@ document.addEventListener('DOMContentLoaded', function() {
     if (tab && pdata) {
       sessionStorage.removeItem('gspn_preload_tab');
       sessionStorage.removeItem('gspn_preload_data');
+      if (tab === 'ml') onToggleManagementLite(true);
       var inEl = tab === 'pc' ? document.getElementById('inputStep2')
                : tab === 'ml' ? document.getElementById('inputStep3') : null;
       if (inEl) { inEl.value = pdata; extractAllCombined(); }
