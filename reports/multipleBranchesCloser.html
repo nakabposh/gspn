@@ -10,8 +10,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="../assets/js/dateFormatGuard.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
-  <link rel="stylesheet" href="assets/css/main.css">
+  <link rel="stylesheet" href="../assets/css/main.css">
   <style>
     body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; }
     .font-outfit { font-family: 'Outfit', sans-serif; }
@@ -41,7 +42,7 @@
     <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex items-center justify-between h-14">
         <!-- Logo & Title -->
-        <a href="index.html" class="flex items-center space-x-3 text-slate-900 hover:opacity-90 transition">
+        <a href="../index.html" class="flex items-center space-x-3 text-slate-900 hover:opacity-90 transition">
           <div class="w-9 h-9 rounded-lg bg-[#0f2e59] flex items-center justify-center shadow text-white font-black text-sm font-outfit">
             MB
           </div>
@@ -59,14 +60,14 @@
         <!-- Global Navigation Links -->
         <div class="flex items-center space-x-2">
           <nav class="hidden xl:flex items-center space-x-1 mr-2 border-r border-slate-200 pr-3">
-            <a href="index.html" class="nav-link text-xs py-1.5 px-2.5">Home</a>
-            <a href="tools.html" class="nav-link text-xs py-1.5 px-2.5">Tools</a>
+            <a href="../index.html" class="nav-link text-xs py-1.5 px-2.5">Home</a>
+            <a href="../tools/tools.html" class="nav-link text-xs py-1.5 px-2.5">Tools</a>
             <a href="openPending.html" class="nav-link text-xs py-1.5 px-2.5">Open Pending</a>
             <a href="reportMaking.html" class="nav-link text-xs py-1.5 px-2.5">Report Maker</a>
             <a href="masterCloser.html" class="nav-link text-xs py-1.5 px-2.5">Master Closer</a>
             <a href="multipleBranchesCloser.html" class="nav-link text-xs py-1.5 px-2.5 active font-bold text-blue-900 bg-blue-50 rounded">Multiple Branches</a>
             <a href="cancellationReport.html" class="nav-link text-xs py-1.5 px-2.5">Cancellation</a>
-            <a href="reports.html" class="nav-link text-xs py-1.5 px-2.5">SVC Reports</a>
+            <a href="../svc/reports.html" class="nav-link text-xs py-1.5 px-2.5">SVC Reports</a>
           </nav>
 
           <!-- Top Quick Actions -->

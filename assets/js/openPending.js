@@ -25,6 +25,18 @@
   const PRODUCT_COLS = ['REF', 'WM', 'DTV', 'AC', 'IT', 'Other'];
   const PRODUCT_SUMMARY_ROWS = ['IH/PS', 'IIDM', 'CC/CI', 'RH/SR', 'Total'];
 
+  // Hardcore Service-Type Colour Coding Rules (GREEN: < greenLt, YELLOW: greenLt..yellowMax, RED: > yellowMax)
+  // Note: Return Handling (RH) is intentionally excluded from report/legend display per user reports.
+  const COLOR_CODING_RULES = [
+    { name: 'Stock Repair',         code: 'SR', greenLt: 4,   yellowMax: 7, greenLabel: '< 4',  yellowLabel: '4<>7',   redLabel: '>7' },
+    { name: 'Initial Installation', code: 'II', greenLt: 1.5, yellowMax: 2, greenLabel: '<1.5', yellowLabel: '1.5<>2', redLabel: '>2' },
+    { name: 'IN-HOME',              code: 'IH', greenLt: 2,   yellowMax: 3, greenLabel: '< 2',  yellowLabel: '2<>3',   redLabel: '>3' },
+    { name: 'Customer Care',        code: 'CC', greenLt: 2,   yellowMax: 3, greenLabel: '< 2',  yellowLabel: '2<>3',   redLabel: '>3' },
+    { name: 'Pickup Service',       code: 'PS', greenLt: 3,   yellowMax: 5, greenLabel: '< 3',  yellowLabel: '3<>5',   redLabel: '>5' },
+    { name: 'Carry In',             code: 'CI', greenLt: 1.5, yellowMax: 2, greenLabel: '<1.5', yellowLabel: '1.5<>2', redLabel: '>2' },
+    { name: 'Demonstration',        code: 'DM', greenLt: 1.5, yellowMax: 2, greenLabel: '<1.5', yellowLabel: '1.5<>2', redLabel: '>2' }
+  ];
+
   const DEFAULT_BRANCH_CATALOG = [
     { shortCode: 'GGN', name: 'Gurgaon', code: '9225951', zone: 'India-1' },
     { shortCode: 'LKO', name: 'Lucknow', code: '8200354', zone: 'India-1' },
@@ -92,6 +104,7 @@
     mergedRawColumns: [],      // Canonical header-to-header merged original columns
     branchMatrixMode: 'avg',   // 'avg' | 'count'
     countReportMode: 'all',    // 'all' | 'd7'
+    groupAvgReportMode: 'all', // 'all' | 'd7'
     productMatrixMode: 'avg',  // 'avg' | 'count'
     productBranchScope: 'ALL', // 'ALL' | branchShortCode
     activeTableTab: 'all',     // 'all' | 'critical' | 'highAging'
@@ -277,23 +290,67 @@
   }
 
   /**
-   * Exact same heatmap scale as /reports.html (evaluated against 1-decimal display value):
-   * - count === 0: '0' in clean green (#00b050)
-   * - <= 1.5: Green (#3f7d3c)
-   * - 1.5 - 2.0: Amber (#d97706)
-   * - > 2.0: Red (#ff0000)
+   * Returns hardcore Green/Yellow/Red thresholds for a given Service Type code or group:
+   * - SR / RH/SR      : GREEN < 4   | YELLOW 4<>7   | RED > 7
+   * - II / DM / IIDM  : GREEN < 1.5 | YELLOW 1.5<>2 | RED > 2
+   * - IH / IH/PS      : GREEN < 2   | YELLOW 2<>3   | RED > 3
+   * - CC / CC/CI      : GREEN < 2   | YELLOW 2<>3   | RED > 3
+   * - PS / PU         : GREEN < 3   | YELLOW 3<>5   | RED > 5
+   * - CI              : GREEN < 1.5 | YELLOW 1.5<>2 | RED > 2
+   * - RH              : GREEN < 7   | YELLOW 7<>12  | RED > 12 (internal only, not shown in report columns)
+   * - TOTAL / Default : GREEN < 2   | YELLOW 2<>3   | RED > 3
    */
-  function getHeatmapStyle(avgVal, count) {
+  function getServiceTypeColorThresholds(serviceKey) {
+    const k = String(serviceKey || '').trim().toUpperCase();
+    if (k === 'RH' || k.includes('RETURN')) {
+      return { greenLt: 7, yellowMax: 12, code: 'RH' };
+    }
+    if (k === 'SR' || k === 'RH/SR' || k.includes('STOCK')) {
+      return { greenLt: 4, yellowMax: 7, code: 'SR' };
+    }
+    if (k === 'II' || k.includes('INSTALL')) {
+      return { greenLt: 1.5, yellowMax: 2, code: 'II' };
+    }
+    if (k === 'DM' || k.includes('DEMO')) {
+      return { greenLt: 1.5, yellowMax: 2, code: 'DM' };
+    }
+    if (k === 'IIDM') {
+      return { greenLt: 1.5, yellowMax: 2, code: 'IIDM' };
+    }
+    if (k === 'PS' || k === 'PU' || k.includes('PICK')) {
+      return { greenLt: 3, yellowMax: 5, code: 'PS' };
+    }
+    if (k === 'CI' || k.includes('CARRY')) {
+      return { greenLt: 1.5, yellowMax: 2, code: 'CI' };
+    }
+    if (k === 'IH' || k === 'IH/PS' || k.includes('IN-HOME') || k.includes('IN HOME')) {
+      return { greenLt: 2, yellowMax: 3, code: 'IH' };
+    }
+    if (k === 'CC' || k === 'CC/CI' || k.includes('CARE')) {
+      return { greenLt: 2, yellowMax: 3, code: 'CC' };
+    }
+    return { greenLt: 2, yellowMax: 3, code: 'TOTAL' };
+  }
+
+  /**
+   * Hardcore Service-Type-Wise Ageing Colour Coding:
+   * - count === 0: '0' in clean green (#00b050)
+   * - rounded < greenLt: GREEN (#00b050, white text)
+   * - greenLt <= rounded <= yellowMax: YELLOW (#ffc000, black text)
+   * - rounded > yellowMax: RED (#ff0000, white text)
+   */
+  function getHeatmapStyle(avgVal, count, serviceKey) {
     if (!count || count === 0) {
       return { bg: '#00b050', text: '#ffffff', display: '0', tier: 'zero' };
     }
+    const { greenLt, yellowMax } = getServiceTypeColorThresholds(serviceKey);
     const rounded = Math.round(avgVal * 10) / 10;
     const display = rounded.toFixed(1);
-    if (rounded <= 1.5) {
-      return { bg: '#3f7d3c', text: '#ffffff', display, tier: 'green' };
+    if (rounded < greenLt) {
+      return { bg: '#00b050', text: '#ffffff', display, tier: 'green' };
     }
-    if (rounded <= 2.0) {
-      return { bg: '#d97706', text: '#ffffff', display, tier: 'amber' };
+    if (rounded <= yellowMax) {
+      return { bg: '#ffc000', text: '#000000', display, tier: 'yellow' };
     }
     return { bg: '#ff0000', text: '#ffffff', display, tier: 'red' };
   }
@@ -861,10 +918,10 @@
       SERVICE_TYPE_COLS.forEach(code => {
         const cnt = bkt.cols[code].count;
         const avg = cnt > 0 ? bkt.cols[code].sum / cnt : 0;
-        cells[code] = { avg, count: cnt, style: getHeatmapStyle(avg, cnt) };
+        cells[code] = { avg, count: cnt, style: getHeatmapStyle(avg, cnt, code) };
       });
       const totAvg = bkt.totalCount > 0 ? bkt.totalSum / bkt.totalCount : 0;
-      const total = { avg: totAvg, count: bkt.totalCount, style: getHeatmapStyle(totAvg, bkt.totalCount) };
+      const total = { avg: totAvg, count: bkt.totalCount, style: getHeatmapStyle(totAvg, bkt.totalCount, 'TOTAL') };
       return {
         branch: label,
         isTotalRow: Boolean(isTotalRow),
@@ -966,6 +1023,108 @@
   }
 
   /**
+   * Computes the Grouped Average Aging Report by Service Type (exact same layout as Count Report):
+   * Rows: Ordered uploaded Service Centers + Bottom Total row
+   * Columns: IH/PS, IIDM, CC/CI, RH/SR, TOTAL
+   * Values: Weighted Average Aging (total pending days / call count) per group & overall
+   * Mode: 'all' (All Open Pending Calls) | 'd7' (D+7 Calls where Aging > 7 days)
+   */
+  function computeServiceTypeAvgAgingMatrix(records, orderedBranches, mode) {
+    const isD7 = mode === 'd7';
+    const branchOrder = [];
+    const seen = new Set();
+
+    (orderedBranches || []).forEach(b => {
+      if (b && !seen.has(b)) {
+        seen.add(b);
+        branchOrder.push(b);
+      }
+    });
+    records.forEach(r => {
+      if (r.branch && !seen.has(r.branch)) {
+        seen.add(r.branch);
+        branchOrder.push(r.branch);
+      }
+    });
+
+    const makeEmpty = () => {
+      const obj = { groups: {}, totalSum: 0, totalCount: 0 };
+      SVC_COUNT_GROUPS.forEach(g => { obj.groups[g] = { sum: 0, count: 0 }; });
+      return obj;
+    };
+
+    const byBranch = {};
+    const branchHasAnyCall = {};
+    branchOrder.forEach(b => {
+      byBranch[b] = makeEmpty();
+      branchHasAnyCall[b] = false;
+    });
+    const grand = makeEmpty();
+
+    records.forEach(r => {
+      if (!byBranch[r.branch]) return;
+      branchHasAnyCall[r.branch] = true;
+      if (isD7 && r.aging <= 7) return;
+
+      const bkt = byBranch[r.branch];
+      bkt.totalSum += r.aging;
+      bkt.totalCount += 1;
+      grand.totalSum += r.aging;
+      grand.totalCount += 1;
+
+      if (bkt.groups[r.serviceGroup]) {
+        bkt.groups[r.serviceGroup].sum += r.aging;
+        bkt.groups[r.serviceGroup].count += 1;
+        grand.groups[r.serviceGroup].sum += r.aging;
+        grand.groups[r.serviceGroup].count += 1;
+      }
+    });
+
+    const formatAvgCell = (sum, count, serviceKey) => {
+      const avg = count > 0 ? sum / count : 0;
+      const style = getHeatmapStyle(avg, count, serviceKey);
+      if (!count || count === 0) {
+        return { avg: 0, sum: 0, count: 0, display: '0', numeric: 0, style };
+      }
+      const rounded = Math.round(avg * 10) / 10;
+      return {
+        avg,
+        sum,
+        count,
+        display: rounded.toFixed(1),
+        numeric: Number(rounded.toFixed(1)),
+        style
+      };
+    };
+
+    const buildRow = (label, bkt, isTotalRow) => {
+      const groups = {};
+      SVC_COUNT_GROUPS.forEach(g => {
+        groups[g] = formatAvgCell(bkt.groups[g].sum, bkt.groups[g].count, g);
+      });
+      return {
+        branch: label,
+        isTotalRow: Boolean(isTotalRow),
+        groups,
+        total: formatAvgCell(bkt.totalSum, bkt.totalCount, 'TOTAL')
+      };
+    };
+
+    const rows = branchOrder
+      .filter(b => branchHasAnyCall[b])
+      .map(b => buildRow(b, byBranch[b], false));
+
+    const totalRow = buildRow('Total', grand, true);
+
+    return {
+      mode: isD7 ? 'd7' : 'all',
+      bannerLabel: isD7 ? 'AVERAGE AGING — D+7 CALLS' : 'AVERAGE AGING — ALL CALLS',
+      rows,
+      totalRow
+    };
+  }
+
+  /**
    * Computes Product-Wise x Service-Type Average Aging (matching /reports.html)
    * Rows: IH/PS, IIDM, CC/CI, RH/SR, Total
    * Cols: REF, WM, DTV, AC, IT, Other, Total (true weighted averages)
@@ -1005,7 +1164,7 @@
       allCols.forEach(pCol => {
         const cnt = counts[rKey][pCol];
         const avg = cnt > 0 ? sums[rKey][pCol] / cnt : 0;
-        avgMatrix[rKey][pCol] = { avg, count: cnt, style: getHeatmapStyle(avg, cnt) };
+        avgMatrix[rKey][pCol] = { avg, count: cnt, style: getHeatmapStyle(avg, cnt, rKey) };
       });
     });
 
@@ -1013,60 +1172,22 @@
   }
 
   // ═════════════════════════════════════════════════════════════════════════
-  // 6. PERSISTENCE (LocalStorage with Graceful Overflow Handling)
+  // 6. STRICT SESSION ISOLATION (No Stale Previous-Session Mixing)
   // ═════════════════════════════════════════════════════════════════════════
   function saveToStorage() {
-    try {
-      const payload = {
-        cutoffDateIso: state.cutoffDateIso,
-        cards: state.cards.map(c => ({
-          id: c.id,
-          branchKey: c.branchKey,
-          customLabel: c.customLabel || '',
-          svcCode: c.svcCode || '',
-          files: c.files.map(f => ({
-            id: f.id,
-            name: f.name,
-            headers: f.headers,
-            rowCount: f.rowCount,
-            rawObjects: f.rawObjects
-          }))
-        }))
-      };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-    } catch (e) {
-      // Gracefully keep large multi-branch datasets in memory if quota exceeded
-    }
+    // Strictly in-memory for the active session so previous sessions never mix
+    // into new branch uploads. Purge any legacy cached payload.
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
   }
 
   function hydrateFromStorage() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.cards)) {
-          if (parsed.cutoffDateIso) state.cutoffDateIso = parsed.cutoffDateIso;
-          // Only restore branches that actually have uploaded files
-          const validCards = parsed.cards
-            .filter(c => Array.isArray(c.files) && c.files.length > 0)
-            .map(c => ({
-              id: c.id || `svc_${state.nextCardId++}`,
-              branchKey: c.branchKey || 'GGN',
-              customLabel: c.customLabel || '',
-              svcCode: c.svcCode || getBranchMeta(c.branchKey || 'GGN', c.customLabel || '').code || '',
-              files: c.files
-            }));
-          state.cards = validCards;
-          state.nextCardId = state.cards.length + 10;
-          state.nextFileId = state.cards.reduce((acc, c) => acc + c.files.length, 0) + 10;
-          rebuildMergedRecords();
-          renderAll();
-          return;
-        }
-      }
-    } catch (e) {}
-
+    // Always start each session clean with ONLY the originally loaded files from
+    // this session — never auto-load stale localStorage sessions or sample data.
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
     state.cards = [];
+    state.mergedRecords = [];
+    state.mergedRawColumns = [];
+    state.cutoffDateIso = getTodayIso();
     rebuildMergedRecords();
     renderAll();
   }
@@ -1230,16 +1351,34 @@
 
   function closeAddSvcDialog() {
     state.dialog.open = false;
+    state.dialog.editCardId = null;
+    state.dialog.stagedFiles = [];
+    const fileInput = document.getElementById('modalFileInput');
+    const pasteTa = document.getElementById('modalPasteTextarea');
+    if (fileInput) fileInput.value = '';
+    if (pasteTa) pasteTa.value = '';
     const modal = document.getElementById('addSvcDialogModal');
     if (modal) modal.classList.add('hidden');
   }
 
+  function syncDialogBranchFromDom() {
+    const sel = document.getElementById('modalBranchSelect');
+    const customInp = document.getElementById('modalCustomBranchInput');
+    const codeInp = document.getElementById('modalSvcCodeInput');
+    if (sel && sel.value) state.dialog.branchKey = sel.value;
+    if (customInp) state.dialog.customLabel = customInp.value || '';
+    if (codeInp) state.dialog.svcCode = codeInp.value || '';
+  }
+
   function renderAddSvcDialogState() {
+    syncDialogBranchFromDom();
     const meta = getBranchMeta(state.dialog.branchKey, state.dialog.customLabel);
     const customInp = document.getElementById('modalCustomBranchInput');
     if (customInp) customInp.classList.toggle('hidden', state.dialog.branchKey !== 'CUSTOM');
 
     setText('modalDropBranchHint', meta.shortCode);
+    setText('modalStagedBranchLabel', `Staged Files for ${meta.shortCode}`);
+    setText('modalBtnCommitLabel', state.dialog.editCardId ? `Save ${meta.shortCode}` : `Add to ${meta.shortCode}`);
 
     // Input mode tabs
     const isDrop = state.dialog.inputMode === 'drop';
@@ -1270,7 +1409,7 @@
     if (emptyState) emptyState.classList.toggle('hidden', staged.length > 0);
     if (wrap) wrap.classList.toggle('hidden', staged.length === 0);
     if (clearBtn) clearBtn.classList.toggle('hidden', staged.length === 0);
-    setText('modalStagedCountLabel', `${staged.length} file${staged.length !== 1 ? 's' : ''} staged`);
+    setText('modalStagedCountLabel', `${staged.length} file${staged.length !== 1 ? 's' : ''} staged for ${meta.shortCode}`);
 
     if (listEl) {
       listEl.innerHTML = staged.map(f => `
@@ -1346,41 +1485,166 @@
     if (btnCommit) btnCommit.disabled = staged.length === 0 && !hasPasteText;
   }
 
+  /**
+   * Parses Excel 2003 SpreadsheetML XML (.xls exported as XML by GSPN/ERP) into a 2D string grid,
+   * preserving exact cell indices (ss:Index) and literal date strings without locale swapping.
+   */
+  function parseSpreadsheetMlXmlToGrid(xmlText) {
+    const raw = String(xmlText || '');
+    if (!/<Workbook[\s>]/i.test(raw) && !/<Worksheet[\s>]/i.test(raw)) return [];
+    const rows = [];
+
+    if (typeof DOMParser !== 'undefined') {
+      try {
+        const doc = new DOMParser().parseFromString(raw, 'text/xml');
+        const rowNodes = Array.from(doc.getElementsByTagName('Row'));
+        rowNodes.forEach(rowEl => {
+          const rowArr = [];
+          let colCursor = 0;
+          const cellNodes = Array.from(rowEl.getElementsByTagName('Cell'));
+          cellNodes.forEach(cellEl => {
+            const idxAttr = cellEl.getAttribute('ss:Index') || cellEl.getAttribute('Index');
+            if (idxAttr) {
+              const targetIdx = parseInt(idxAttr, 10) - 1;
+              while (colCursor < targetIdx) {
+                rowArr.push('');
+                colCursor++;
+              }
+            }
+            const dataEl = cellEl.getElementsByTagName('Data')[0];
+            const val = (dataEl ? dataEl.textContent : cellEl.textContent || '').replace(/\s+/g, ' ').trim();
+            rowArr.push(val);
+            colCursor++;
+          });
+          if (rowArr.some(v => v !== '')) rows.push(rowArr);
+        });
+        if (rows.length > 0) return rows;
+      } catch (e) {}
+    }
+
+    // Regex fallback for non-DOM / malformed XML SpreadsheetML
+    const rowRe = /<Row\b[^>]*>([\s\S]*?)<\/Row>/gi;
+    let rm;
+    while ((rm = rowRe.exec(raw)) !== null) {
+      const rowArr = [];
+      let colCursor = 0;
+      const cellRe = /<Cell\b([^>]*)>([\s\S]*?)<\/Cell>/gi;
+      let cm;
+      while ((cm = cellRe.exec(rm[1])) !== null) {
+        const idxM = cm[1].match(/(?:ss:)?Index="(\d+)"/i);
+        if (idxM) {
+          const targetIdx = parseInt(idxM[1], 10) - 1;
+          while (colCursor < targetIdx) {
+            rowArr.push('');
+            colCursor++;
+          }
+        }
+        const dm = cm[2].match(/<Data\b[^>]*>([\s\S]*?)<\/Data>/i);
+        const val = (dm ? dm[1] : cm[2])
+          .replace(/<[^>]+>/g, '')
+          .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+          .replace(/\s+/g, ' ')
+          .trim();
+        rowArr.push(val);
+        colCursor++;
+      }
+      if (rowArr.some(v => v !== '')) rows.push(rowArr);
+    }
+    return rows;
+  }
+
+  /**
+   * Universal GSPN file parser handling ALL .xls variants (HTML-table .xls, SpreadsheetML XML .xls,
+   * tab-separated text saved as .xls, binary BIFF8 .xls), .xlsx, .csv, .tsv, .htm/.html.
+   */
+  async function parseSpreadsheetFileToGrid(file) {
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    let grid = [];
+
+    if ((ext === 'xlsx' || ext === 'xls') && typeof XLSX !== 'undefined') {
+      const buf = await file.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      const isZipOrOle = (bytes.length >= 4) && (
+        (bytes[0] === 0x50 && bytes[1] === 0x4B) || // ZIP (.xlsx)
+        (bytes[0] === 0xD0 && bytes[1] === 0xCF && bytes[2] === 0x11 && bytes[3] === 0xE0) // OLE2 BIFF8 (.xls)
+      );
+      const headText = !isZipOrOle
+        ? new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(0, Math.min(bytes.length, 8192)))
+        : '';
+
+      if (!isZipOrOle && /<!doctype|<html|<head|<meta|<style|<table|<tr/i.test(headText)) {
+        // 1. Samsung GSPN HTML-saved .xls: parse raw HTML text directly (never swaps dd.MM.yyyy)
+        const htmlText = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+        grid = parseDelimitedTextToGrid(htmlText);
+        if (window.DateFormatGuard) window.DateFormatGuard.validateGrid(grid, file.name);
+      } else if (!isZipOrOle && (/<\?xml/i.test(headText) || /<Workbook\b|<Worksheet\b/i.test(headText))) {
+        // 2. GSPN / Excel 2003 SpreadsheetML XML .xls
+        const xmlText = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+        grid = parseSpreadsheetMlXmlToGrid(xmlText);
+        if (grid.length > 1) {
+          if (window.DateFormatGuard) window.DateFormatGuard.validateGrid(grid, file.name);
+        } else {
+          const wb = XLSX.read(buf, { type: 'array', cellDates: false, cellNF: true, cellText: true });
+          const firstSheet = wb.SheetNames && wb.SheetNames[0];
+          if (firstSheet) {
+            if (window.DateFormatGuard) window.DateFormatGuard.validateWorkbook(wb, file.name);
+            grid = XLSX.utils.sheet_to_json(wb.Sheets[firstSheet], { header: 1, defval: '', raw: true });
+          }
+        }
+      } else if (!isZipOrOle && headText.includes('\t')) {
+        // 3. Plain tab-delimited text saved with .xls extension
+        const tsvText = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+        grid = parseDelimitedTextToGrid(tsvText);
+        if (window.DateFormatGuard) window.DateFormatGuard.validateGrid(grid, file.name);
+      } else {
+        // 4. Binary BIFF8 .xls or OOXML .xlsx
+        const wb = XLSX.read(buf, { type: 'array', cellDates: false, cellNF: true, cellText: true });
+        const firstSheet = wb.SheetNames && wb.SheetNames[0];
+        if (firstSheet) {
+          if (window.DateFormatGuard) window.DateFormatGuard.validateWorkbook(wb, file.name);
+          grid = XLSX.utils.sheet_to_json(wb.Sheets[firstSheet], { header: 1, defval: '', raw: true });
+        }
+        if (!grid || grid.length <= 1) {
+          const fallbackText = await file.text();
+          grid = parseDelimitedTextToGrid(fallbackText);
+          if (window.DateFormatGuard) window.DateFormatGuard.validateGrid(grid, file.name);
+        }
+      }
+    } else {
+      const text = await file.text();
+      grid = parseDelimitedTextToGrid(text);
+      if (window.DateFormatGuard) window.DateFormatGuard.validateGrid(grid, file.name);
+    }
+
+    return grid;
+  }
+
   async function stageFilesInDialog(fileList) {
     const files = Array.from(fileList || []);
     if (files.length === 0) return 0;
 
+    syncDialogBranchFromDom();
+    const activeMeta = getBranchMeta(state.dialog.branchKey, state.dialog.customLabel);
     let addedFiles = 0;
     let addedRows = 0;
 
     for (const file of files) {
-      const ext = (file.name.split('.').pop() || '').toLowerCase();
       let grid = [];
-
       try {
-        if ((ext === 'xlsx' || ext === 'xls') && typeof XLSX !== 'undefined') {
-          const buf = await file.arrayBuffer();
-          // Use raw: true + cellDates: false so Excel date serials stay exact numbers (no US MM/DD/YY distortion)
-          const wb = XLSX.read(buf, { type: 'array', cellDates: false });
-          const firstSheet = wb.SheetNames && wb.SheetNames[0];
-          if (firstSheet) {
-            grid = XLSX.utils.sheet_to_json(wb.Sheets[firstSheet], { header: 1, defval: '', raw: true });
-          }
-          if (!grid || grid.length <= 1) {
-            const fallbackText = await file.text();
-            grid = parseDelimitedTextToGrid(fallbackText);
-          }
-        } else {
-          const text = await file.text();
-          grid = parseDelimitedTextToGrid(text);
-        }
+        grid = await parseSpreadsheetFileToGrid(file);
       } catch (err) {
         console.error('[OpenPending Dialog Upload]', file.name, err);
       }
 
       const payload = parseGridToFilePayload(grid, file.name);
       if (payload) {
-        state.dialog.stagedFiles.push(payload);
+        // Replace same-filename file if re-dropped into the same dialog staging list
+        const dupIdx = state.dialog.stagedFiles.findIndex(f => f.name.toLowerCase() === payload.name.toLowerCase());
+        if (dupIdx >= 0) {
+          state.dialog.stagedFiles[dupIdx] = payload;
+        } else {
+          state.dialog.stagedFiles.push(payload);
+        }
         addedFiles++;
         addedRows += payload.rowCount;
       }
@@ -1392,7 +1656,47 @@
     }
 
     renderAddSvcDialogState();
-    notify(`Staged ${addedRows.toLocaleString()} rows from ${addedFiles} file${addedFiles > 1 ? 's' : ''}`, 'success');
+    notify(`Staged ${addedRows.toLocaleString()} rows (${addedFiles} file${addedFiles > 1 ? 's' : ''}) for ${activeMeta.shortCode}`, 'success');
+    return addedFiles;
+  }
+
+  async function dropFilesDirectlyOnCard(cardId, fileList) {
+    const card = state.cards.find(c => c.id === cardId);
+    const files = Array.from(fileList || []);
+    if (!card || files.length === 0) return 0;
+
+    const meta = getBranchMeta(card.branchKey, card.customLabel);
+    let addedFiles = 0;
+    let addedRows = 0;
+
+    for (const file of files) {
+      let grid = [];
+      try {
+        grid = await parseSpreadsheetFileToGrid(file);
+      } catch (err) {
+        console.error('[OpenPending Row Drop]', file.name, err);
+      }
+      const payload = parseGridToFilePayload(grid, file.name);
+      if (payload) {
+        const dupIdx = card.files.findIndex(f => f.name.toLowerCase() === payload.name.toLowerCase());
+        if (dupIdx >= 0) {
+          card.files[dupIdx] = payload;
+        } else {
+          card.files.push(payload);
+        }
+        addedFiles++;
+        addedRows += payload.rowCount;
+      }
+    }
+
+    if (addedFiles === 0) {
+      notify(`No valid service-order rows found for ${meta.shortCode}`, 'error');
+      return 0;
+    }
+
+    rebuildMergedRecords();
+    renderAll();
+    notify(`Added ${addedRows.toLocaleString()} rows (${addedFiles} file${addedFiles > 1 ? 's' : ''}) strictly into ${meta.shortCode}`, 'success');
     return addedFiles;
   }
 
@@ -1403,6 +1707,7 @@
     }
     const grid = parseDelimitedTextToGrid(rawText);
     const label = `Pasted Batch ${state.dialog.stagedFiles.length + 1}`;
+    if (window.DateFormatGuard) window.DateFormatGuard.validateText(rawText, label);
     const payload = parseGridToFilePayload(grid, label);
     if (!payload) {
       if (!silent) notify('Could not recognize valid call rows in pasted text', 'error');
@@ -1418,6 +1723,9 @@
   }
 
   function commitAddSvcDialog() {
+    // Always read live selected branch & inputs directly from DOM so files go strictly to the selected branch
+    syncDialogBranchFromDom();
+
     // Auto-stage any un-staged pasted text if present
     const pasteTa = document.getElementById('modalPasteTextarea');
     if (pasteTa && pasteTa.value && pasteTa.value.trim()) {
@@ -1442,6 +1750,8 @@
 
     const meta = getBranchMeta(state.dialog.branchKey, state.dialog.customLabel);
     const cleanCode = String(state.dialog.svcCode || '').trim() || meta.code || '';
+    const filesToCommit = state.dialog.stagedFiles.slice();
+    const fileCount = filesToCommit.length;
 
     if (state.dialog.editCardId) {
       const card = state.cards.find(c => c.id === state.dialog.editCardId);
@@ -1449,28 +1759,35 @@
         card.branchKey = state.dialog.branchKey;
         card.customLabel = state.dialog.customLabel;
         card.svcCode = cleanCode;
-        card.files = state.dialog.stagedFiles.slice();
+        card.files = filesToCommit;
       }
       rebuildMergedRecords();
       saveToStorage();
       closeAddSvcDialog();
       renderAll();
-      notify(`Updated ${meta.shortCode} (${state.dialog.stagedFiles.length} file${state.dialog.stagedFiles.length !== 1 ? 's' : ''})`, 'success');
+      notify(`Updated ${meta.shortCode} (${fileCount} file${fileCount !== 1 ? 's' : ''})`, 'success');
       return true;
     }
 
-    // Check if branch already exists -> merge files smoothly into existing branch
+    // Check if the exact selected branch already exists in THIS session -> update/merge strictly into that branch
     const existingSame = state.cards.find(c =>
       getBranchMeta(c.branchKey, c.customLabel).shortCode.toLowerCase() === meta.shortCode.toLowerCase()
     );
     if (existingSame) {
-      existingSame.files.push(...state.dialog.stagedFiles);
+      filesToCommit.forEach(newFile => {
+        const dupIdx = existingSame.files.findIndex(f => f.name.toLowerCase() === newFile.name.toLowerCase());
+        if (dupIdx >= 0) {
+          existingSame.files[dupIdx] = newFile;
+        } else {
+          existingSame.files.push(newFile);
+        }
+      });
       if (cleanCode) existingSame.svcCode = cleanCode;
       rebuildMergedRecords();
       saveToStorage();
       closeAddSvcDialog();
       renderAll();
-      notify(`Merged ${state.dialog.stagedFiles.length} file${state.dialog.stagedFiles.length !== 1 ? 's' : ''} into ${meta.shortCode}`, 'success');
+      notify(`Added ${fileCount} file${fileCount !== 1 ? 's' : ''} strictly into ${meta.shortCode}`, 'success');
       return true;
     }
 
@@ -1479,14 +1796,14 @@
       branchKey: state.dialog.branchKey,
       customLabel: state.dialog.customLabel,
       svcCode: cleanCode,
-      files: state.dialog.stagedFiles.slice()
+      files: filesToCommit
     });
 
     rebuildMergedRecords();
     saveToStorage();
     closeAddSvcDialog();
     renderAll();
-    notify(`Added ${meta.shortCode} (${state.dialog.stagedFiles.length} file${state.dialog.stagedFiles.length !== 1 ? 's' : ''})`, 'success');
+    notify(`Added ${meta.shortCode} (${fileCount} file${fileCount !== 1 ? 's' : ''})`, 'success');
     return true;
   }
 
@@ -1606,6 +1923,7 @@
     renderBranchAverageTable();
     renderAgingBuckets();
     renderServiceTypeCountTable();
+    renderServiceTypeAvgAgingTable();
     syncBranchSelectors();
     renderProductSummaryTable();
     renderCharts();
@@ -1654,8 +1972,8 @@
       const fileNamesTitle = card.files.map(f => `${f.name} (${f.rowCount})`).join(', ');
 
       return `
-        <div class="svc-row-enter flex items-center gap-2.5" data-svc-row="${escapeStr(card.id)}">
-          <div class="flex-1 flex flex-col md:flex-row md:items-center justify-between gap-3 px-4 py-3 bg-slate-50/80 hover:bg-slate-100/70 border border-slate-200 rounded-xl transition-colors">
+        <div class="svc-row-enter flex items-center gap-2.5" data-svc-row="${escapeStr(card.id)}" data-drop-card="${escapeStr(card.id)}">
+          <div class="svc-row-drop-surface flex-1 flex flex-col md:flex-row md:items-center justify-between gap-3 px-4 py-3 bg-slate-50/80 hover:bg-slate-100/70 border border-slate-200 rounded-xl transition-colors" title="Drop .xls / .xlsx / .csv files directly onto this row to add strictly to ${escapeStr(meta.shortCode)}">
             <div class="flex items-center gap-3 min-w-0">
               <div class="w-8 h-8 rounded-lg bg-[#0f2e59] text-white flex items-center justify-center font-mono font-bold text-xs tabular-nums shrink-0">
                 ${index + 1}
@@ -1891,6 +2209,51 @@
         <td class="peach-branch-cell">${escapeStr(row.branch)}</td>
         ${cellsHtml}
         <td class="count-total-cell"${otherTitle}>${row.total}</td>
+      </tr>`;
+    };
+
+    const allRowsHtml = matrix.rows.map(renderRow).join('') + renderRow(matrix.totalRow);
+    tbody.innerHTML = allRowsHtml;
+  }
+
+  function renderServiceTypeAvgAgingTable() {
+    const tbody = document.getElementById('svcGroupAvgBody');
+    const bannerEl = document.getElementById('svcGroupAvgBannerTitle');
+    const btnAll = document.getElementById('btnGroupAvgAll');
+    const btnD7 = document.getElementById('btnGroupAvgD7');
+    if (!tbody) return;
+
+    const allTotal = state.mergedRecords.length;
+    const d7Total = state.mergedRecords.filter(r => r.aging > 7).length;
+    setText('groupAvgAllBadge', allTotal.toLocaleString());
+    setText('groupAvgD7Badge', d7Total.toLocaleString());
+
+    const isD7 = state.groupAvgReportMode === 'd7';
+    if (btnAll) {
+      btnAll.className = !isD7
+        ? 'px-3 py-1 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-sm transition-colors whitespace-nowrap cursor-pointer'
+        : 'px-3 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap cursor-pointer';
+    }
+    if (btnD7) {
+      btnD7.className = isD7
+        ? 'px-3 py-1 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-sm transition-colors whitespace-nowrap cursor-pointer'
+        : 'px-3 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap cursor-pointer';
+    }
+
+    const matrix = computeServiceTypeAvgAgingMatrix(state.mergedRecords, getOrderedCardBranches(), state.groupAvgReportMode);
+    if (bannerEl) bannerEl.textContent = matrix.bannerLabel;
+
+    const renderRow = (row) => {
+      const cellsHtml = SVC_COUNT_GROUPS.map(g => {
+        const cell = row.groups[g];
+        const title = `${row.branch} · ${g}: ${cell.count} call(s), ${cell.sum} total pending day(s), avg ${cell.avg.toFixed(2)}d`;
+        return `<td style="background-color:${cell.style.bg};color:${cell.style.text};font-weight:${row.isTotalRow ? '800' : '700'};" title="${escapeStr(title)}">${cell.display}</td>`;
+      }).join('');
+      const totTitle = `${row.branch} Total: ${row.total.count} call(s), ${row.total.sum} total pending day(s), avg ${row.total.avg.toFixed(2)}d`;
+      return `<tr class="${row.isTotalRow ? 'grand-total-row' : ''}">
+        <td class="peach-branch-cell">${escapeStr(row.branch)}</td>
+        ${cellsHtml}
+        <td style="background-color:${row.total.style.bg};color:${row.total.style.text};font-weight:800;" title="${escapeStr(totTitle)}">${row.total.display}</td>
       </tr>`;
     };
 
@@ -2141,8 +2504,35 @@
       tsvLines.push(tsvRow.join('\t'));
     });
 
-    html += `</tbody></table></div>`;
+    html += `</tbody></table>` + (isAvg ? buildColorCodingLegendHtml() : '') + `</div>`;
     return { html, tsv: tsvLines.join('\n') };
+  }
+
+  function buildColorCodingLegendHtml() {
+    let html = `<br/><table border="1" cellpadding="5" cellspacing="0" style="border-collapse:collapse;border:1px solid #000000;font-family:Calibri,Arial,sans-serif;font-size:11px;min-width:440px;">` +
+      `<thead>` +
+      `<tr>` +
+      `<th colspan="2" style="background-color:#f8fafc;color:#000000;font-weight:700;border:1px solid #000000;padding:5px 10px;text-align:left;">Service Type</th>` +
+      `<th colspan="3" style="background-color:#f8fafc;color:#000000;font-weight:700;border:1px solid #000000;padding:5px 10px;text-align:center;">Colour Coding</th>` +
+      `</tr>` +
+      `<tr>` +
+      `<th style="background-color:#ffffff;color:#000000;font-weight:700;border:1px solid #000000;padding:5px 10px;text-align:left;">Service Type</th>` +
+      `<th style="background-color:#ffffff;color:#000000;font-weight:700;border:1px solid #000000;padding:5px 10px;text-align:center;">Code</th>` +
+      `<th style="background-color:#00b050;color:#ffffff;font-weight:700;border:1px solid #000000;padding:5px 10px;text-align:center;">GREEN</th>` +
+      `<th style="background-color:#ffc000;color:#000000;font-weight:700;border:1px solid #000000;padding:5px 10px;text-align:center;">YELLOW</th>` +
+      `<th style="background-color:#ff0000;color:#ffffff;font-weight:700;border:1px solid #000000;padding:5px 10px;text-align:center;">RED</th>` +
+      `</tr></thead><tbody>`;
+    COLOR_CODING_RULES.forEach(rule => {
+      html += `<tr>` +
+        `<td style="background-color:#ffffff;color:#000000;border:1px solid #000000;padding:5px 10px;text-align:left;">${escapeStr(rule.name)}</td>` +
+        `<td style="background-color:#ffffff;color:#000000;font-weight:700;border:1px solid #000000;padding:5px 10px;text-align:center;">${escapeStr(rule.code)}</td>` +
+        `<td style="background-color:#e2efda;color:#006100;font-weight:700;border:1px solid #000000;padding:5px 10px;text-align:center;">${escapeStr(rule.greenLabel)}</td>` +
+        `<td style="background-color:#fff2cc;color:#7f6000;font-weight:700;border:1px solid #000000;padding:5px 10px;text-align:center;">${escapeStr(rule.yellowLabel)}</td>` +
+        `<td style="background-color:#fce4d6;color:#c00000;font-weight:700;border:1px solid #000000;padding:5px 10px;text-align:center;">${escapeStr(rule.redLabel)}</td>` +
+        `</tr>`;
+    });
+    html += `</tbody></table>`;
+    return html;
   }
 
   async function copyRichHtmlAndTsv(html, tsv, successMessage) {
@@ -2190,15 +2580,15 @@
       headers.join('\t')
     ];
 
-    let html = `<div style="font-family:Calibri,Arial,sans-serif;font-size:12px;color:#000000;">` +
-      `<table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;border:1px solid #000000;font-family:Calibri,Arial,sans-serif;font-size:12px;min-width:560px;">` +
+    let html = `<div style="font-family:Calibri,Arial,sans-serif;font-size:12px;color:#000000;line-height:1.5;">` +
+      `<table border="1" cellpadding="8" cellspacing="0" style="border-collapse:collapse;border:1px solid #000000;font-family:Calibri,Arial,sans-serif;font-size:12px;line-height:1.5;min-width:580px;">` +
       `<thead>` +
       `<tr>` +
-      `<th style="background-color:#92d050;color:#000000;font-weight:700;border:1px solid #000000;padding:8px 14px;text-align:center;">Open Pending</th>` +
-      `<th colspan="5" style="background-color:#92d050;color:#000000;font-weight:700;border:1px solid #000000;padding:8px 14px;text-align:center;">${escapeStr(matrix.bannerLabel)}</th>` +
+      `<th style="background-color:#92d050;color:#000000;font-weight:700;border:1px solid #000000;padding:10px 16px;text-align:center;">Open Pending</th>` +
+      `<th colspan="5" style="background-color:#92d050;color:#000000;font-weight:700;border:1px solid #000000;padding:10px 16px;text-align:center;">${escapeStr(matrix.bannerLabel)}</th>` +
       `</tr>` +
       `<tr>` +
-      headers.map(h => `<th style="background-color:#ffffcc;color:#000000;font-weight:700;border:1px solid #000000;padding:8px 14px;text-align:center;">${escapeStr(h)}</th>`).join('') +
+      headers.map(h => `<th style="background-color:#ffffcc;color:#000000;font-weight:700;border:1px solid #000000;padding:10px 16px;text-align:center;">${escapeStr(h)}</th>`).join('') +
       `</tr>` +
       `</thead><tbody>`;
 
@@ -2206,14 +2596,14 @@
     allRows.forEach(row => {
       const tsvRow = [row.branch];
       const fw = row.isTotalRow ? '700' : '600';
-      html += `<tr><td style="background-color:#f8cbad;color:#000000;font-weight:700;border:1px solid #000000;padding:8px 14px;text-align:center;">${escapeStr(row.branch)}</td>`;
+      html += `<tr><td style="background-color:#f8cbad;color:#000000;font-weight:700;border:1px solid #000000;padding:10px 16px;text-align:center;">${escapeStr(row.branch)}</td>`;
       SVC_COUNT_GROUPS.forEach(g => {
         const val = row.groups[g] || 0;
         tsvRow.push(String(val));
-        html += `<td style="background-color:#ffffff;color:#000000;font-weight:${fw};border:1px solid #000000;padding:8px 14px;text-align:center;">${val}</td>`;
+        html += `<td style="background-color:#ffffff;color:#000000;font-weight:${fw};border:1px solid #000000;padding:10px 16px;text-align:center;">${val}</td>`;
       });
       tsvRow.push(String(row.total));
-      html += `<td style="background-color:#ffffff;color:#000000;font-weight:700;border:1px solid #000000;padding:8px 14px;text-align:center;">${row.total}</td></tr>`;
+      html += `<td style="background-color:#ffffff;color:#000000;font-weight:700;border:1px solid #000000;padding:10px 16px;text-align:center;">${row.total}</td></tr>`;
       tsvLines.push(tsvRow.join('\t'));
     });
 
@@ -2228,6 +2618,58 @@
     }
     const { html, tsv, matrix } = buildServiceTypeCountHtmlAndTsv(state.countReportMode);
     copyRichHtmlAndTsv(html, tsv, `Copied Open Pending Count Report (${matrix.bannerLabel}) for Mail & Excel`);
+  }
+
+  function buildServiceTypeAvgAgingHtmlAndTsv(modeOverride) {
+    const mode = modeOverride || state.groupAvgReportMode;
+    const matrix = computeServiceTypeAvgAgingMatrix(state.mergedRecords, getOrderedCardBranches(), mode);
+    const headers = ['Branch', ...SVC_COUNT_GROUPS, 'TOTAL'];
+
+    const tsvLines = [
+      ['Open Pending', matrix.bannerLabel].join('\t'),
+      headers.join('\t')
+    ];
+
+    let html = `<div style="font-family:Calibri,Arial,sans-serif;font-size:12px;color:#000000;line-height:1.5;">` +
+      `<table border="1" cellpadding="8" cellspacing="0" style="border-collapse:collapse;border:1px solid #000000;font-family:Calibri,Arial,sans-serif;font-size:12px;line-height:1.5;min-width:580px;">` +
+      `<thead>` +
+      `<tr>` +
+      `<th style="background-color:#92d050;color:#000000;font-weight:700;border:1px solid #000000;padding:10px 16px;text-align:center;">Open Pending</th>` +
+      `<th colspan="5" style="background-color:#92d050;color:#000000;font-weight:700;border:1px solid #000000;padding:10px 16px;text-align:center;">${escapeStr(matrix.bannerLabel)}</th>` +
+      `</tr>` +
+      `<tr>` +
+      headers.map(h => `<th style="background-color:#ffffcc;color:#000000;font-weight:700;border:1px solid #000000;padding:10px 16px;text-align:center;">${escapeStr(h)}</th>`).join('') +
+      `</tr>` +
+      `</thead><tbody>`;
+
+    const allRows = [...matrix.rows, matrix.totalRow];
+    allRows.forEach(row => {
+      const tsvRow = [row.branch];
+      const fw = row.isTotalRow ? '700' : '700';
+      html += `<tr><td style="background-color:#f8cbad;color:#000000;font-weight:700;border:1px solid #000000;padding:10px 16px;text-align:center;">${escapeStr(row.branch)}</td>`;
+      SVC_COUNT_GROUPS.forEach(g => {
+        const cell = row.groups[g];
+        const val = cell.display;
+        tsvRow.push(val);
+        html += `<td style="background-color:${cell.style.bg};color:${cell.style.text};font-weight:${fw};border:1px solid #000000;padding:10px 16px;text-align:center;">${val}</td>`;
+      });
+      const totVal = row.total.display;
+      tsvRow.push(totVal);
+      html += `<td style="background-color:${row.total.style.bg};color:${row.total.style.text};font-weight:700;border:1px solid #000000;padding:10px 16px;text-align:center;">${totVal}</td></tr>`;
+      tsvLines.push(tsvRow.join('\t'));
+    });
+
+    html += `</tbody></table>${buildColorCodingLegendHtml()}</div>`;
+    return { html, tsv: tsvLines.join('\n'), matrix };
+  }
+
+  function copyServiceTypeAvgAgingReport() {
+    if (state.mergedRecords.length === 0) {
+      notify('Upload at least one service center report first', 'error');
+      return;
+    }
+    const { html, tsv, matrix } = buildServiceTypeAvgAgingHtmlAndTsv(state.groupAvgReportMode);
+    copyRichHtmlAndTsv(html, tsv, `Copied Open Pending Average Aging Report (${matrix.bannerLabel}) for Mail & Excel`);
   }
 
   function copyProductReport() {
@@ -2302,6 +2744,270 @@
     return 'FF' + String(hex || '#ffffff').replace('#', '').toUpperCase();
   }
 
+  function buildExcelBorders() {
+    const thin = {
+      top: { style: 'thin', color: { argb: 'FF0F172A' } },
+      left: { style: 'thin', color: { argb: 'FF0F172A' } },
+      bottom: { style: 'thin', color: { argb: 'FF0F172A' } },
+      right: { style: 'thin', color: { argb: 'FF0F172A' } }
+    };
+    const totalTop = {
+      top: { style: 'medium', color: { argb: 'FF0F172A' } },
+      left: { style: 'thin', color: { argb: 'FF0F172A' } },
+      bottom: { style: 'medium', color: { argb: 'FF0F172A' } },
+      right: { style: 'thin', color: { argb: 'FF0F172A' } }
+    };
+    return { thin, totalTop };
+  }
+
+  function appendSheetTitleHeader(ws, titleText, subtitleText, spanCols) {
+    const titleRow = ws.addRow([titleText]);
+    titleRow.height = 28;
+    ws.mergeCells(titleRow.number, 1, titleRow.number, spanCols);
+    const tCell = titleRow.getCell(1);
+    tCell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FF0F2E59' } };
+    tCell.alignment = { horizontal: 'left', vertical: 'middle' };
+
+    const subRow = ws.addRow([subtitleText]);
+    subRow.height = 20;
+    ws.mergeCells(subRow.number, 1, subRow.number, spanCols);
+    const sCell = subRow.getCell(1);
+    sCell.font = { name: 'Calibri', size: 10, italic: true, color: { argb: 'FF475569' } };
+    sCell.alignment = { horizontal: 'left', vertical: 'middle' };
+
+    const spacer = ws.addRow([]);
+    spacer.height = 10;
+  }
+
+  /**
+   * Writes a beautifully spaced Green-Yellow-Peach-White grouped report block
+   * (either Average Aging or Call Counts) to an ExcelJS worksheet.
+   */
+  function appendGroupedServiceTypeExcelBlock(ws, matrix, isAverage) {
+    const { thin, totalTop } = buildExcelBorders();
+
+    const bannerRow = ws.addRow(['Open Pending', matrix.bannerLabel, '', '', '', '']);
+    bannerRow.height = 30;
+    ws.mergeCells(bannerRow.number, 2, bannerRow.number, 6);
+    bannerRow.eachCell({ includeEmpty: true }, (cell, colIdx) => {
+      if (colIdx > 6) return;
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF92D050' } };
+      cell.font = { name: 'Calibri', size: 11.5, bold: true, color: { argb: 'FF000000' } };
+      cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      cell.border = thin;
+    });
+
+    const subRow = ws.addRow(['Branch', ...SVC_COUNT_GROUPS, 'TOTAL']);
+    subRow.height = 28;
+    subRow.eachCell(cell => {
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFCC' } };
+      cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF000000' } };
+      cell.alignment = { horizontal: 'center', vertical: 'middle' };
+      cell.border = thin;
+    });
+
+    const rowsToWrite = [...matrix.rows, matrix.totalRow];
+    rowsToWrite.forEach(row => {
+      const vals = isAverage
+        ? [
+            row.branch,
+            ...SVC_COUNT_GROUPS.map(g => row.groups[g].count > 0 ? row.groups[g].numeric : 0),
+            row.total.count > 0 ? row.total.numeric : 0
+          ]
+        : [
+            row.branch,
+            ...SVC_COUNT_GROUPS.map(g => row.groups[g] || 0),
+            row.total
+          ];
+
+      const exRow = ws.addRow(vals);
+      exRow.height = row.isTotalRow ? 28 : 25;
+
+      exRow.eachCell((cell, colIdx) => {
+        cell.border = row.isTotalRow ? totalTop : thin;
+        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        if (colIdx === 1) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8CBAD' } };
+          cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF000000' } };
+        } else if (isAverage) {
+          const cellMeta = colIdx === 6 ? row.total : row.groups[SVC_COUNT_GROUPS[colIdx - 2]];
+          const st = cellMeta && cellMeta.style ? cellMeta.style : { bg: '#ffffff', text: '#000000' };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: hexToArgb(st.bg) } };
+          cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: hexToArgb(st.text) } };
+          cell.numFmt = cellMeta && cellMeta.count > 0 ? '0.0' : '0';
+        } else {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: row.isTotalRow ? 'FFF8FAFC' : 'FFFFFFFF' } };
+          cell.font = { name: 'Calibri', size: 11, bold: row.isTotalRow || colIdx === 6, color: { argb: 'FF000000' } };
+          cell.numFmt = '#,##0';
+        }
+      });
+    });
+  }
+
+  /**
+   * Appends the hardcore Service-Type Colour Coding Reference Table to an ExcelJS worksheet.
+   * Matches the exact layout:
+   *   Row 1: [blank] | [blank] | Colour Coding (merged C..E)
+   *   Row 2: [blank] | [blank] | GREEN | YELLOW | RED
+   *   Row 3: Service Type | Service Type | [blank] | [blank] | [blank]
+   *   Rows 4..9: SR, IIDM, IH, CC, PS, CI thresholds
+   */
+  function appendColorCodingLegendToSheet(ws) {
+    const { thin } = buildExcelBorders();
+    ws.addRow([]).height = 14;
+
+    const rTop = ws.addRow(['', '', 'Colour Coding', '', '']);
+    rTop.height = 24;
+    ws.mergeCells(rTop.number, 3, rTop.number, 5);
+    for (let c = 1; c <= 5; c++) {
+      const cell = rTop.getCell(c);
+      cell.border = thin;
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: c >= 3 ? 'FFE2E8F0' : 'FFFFFFFF' } };
+      cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF000000' } };
+      cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    }
+
+    const rBand = ws.addRow(['', '', 'GREEN', 'YELLOW', 'RED']);
+    rBand.height = 24;
+    const bandStyles = {
+      1: { fill: 'FFFFFFFF', font: 'FF000000' },
+      2: { fill: 'FFFFFFFF', font: 'FF000000' },
+      3: { fill: 'FF00B050', font: 'FFFFFFFF' },
+      4: { fill: 'FFFFC000', font: 'FF000000' },
+      5: { fill: 'FFFF0000', font: 'FFFFFFFF' }
+    };
+    for (let c = 1; c <= 5; c++) {
+      const cell = rBand.getCell(c);
+      cell.border = thin;
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bandStyles[c].fill } };
+      cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: bandStyles[c].font } };
+      cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    }
+
+    const rSub = ws.addRow(['Service Type', 'Code', '', '', '']);
+    rSub.height = 22;
+    for (let c = 1; c <= 5; c++) {
+      const cell = rSub.getCell(c);
+      cell.border = thin;
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+      cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FF000000' } };
+      cell.alignment = { horizontal: c === 1 ? 'left' : 'center', vertical: 'middle' };
+    }
+
+    COLOR_CODING_RULES.forEach(rule => {
+      const r = ws.addRow([rule.name, rule.code, rule.greenLabel, rule.yellowLabel, rule.redLabel]);
+      r.height = 22;
+      const fills = ['FFFFFFFF', 'FFFFFFFF', 'FFE2EFDA', 'FFFFF2CC', 'FFFCE4D6'];
+      const fonts = ['FF000000', 'FF000000', 'FF006100', 'FF7F6000', 'FFC00000'];
+      for (let c = 1; c <= 5; c++) {
+        const cell = r.getCell(c);
+        cell.border = thin;
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fills[c - 1] } };
+        cell.font = { name: 'Calibri', size: 10.5, bold: c >= 2, color: { argb: fonts[c - 1] } };
+        cell.alignment = { horizontal: c === 1 ? 'left' : 'center', vertical: 'middle' };
+      }
+    });
+  }
+
+  function buildColorCodingLegendAoa() {
+    return [
+      [],
+      ['', '', 'Colour Coding', '', ''],
+      ['', '', 'GREEN', 'YELLOW', 'RED'],
+      ['Service Type', 'Code', '', '', ''],
+      ...COLOR_CODING_RULES.map(r => [r.name, r.code, r.greenLabel, r.yellowLabel, r.redLabel])
+    ];
+  }
+
+  function applyGroupedSheetLayout(ws) {
+    ws.getColumn(1).width = 22;
+    for (let i = 2; i <= 6; i++) {
+      ws.getColumn(i).width = 16;
+    }
+    ws.views = [{ showGridLines: true }];
+    ws.pageSetup = {
+      orientation: 'landscape',
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      margins: { left: 0.5, right: 0.5, top: 0.6, bottom: 0.6, header: 0.3, footer: 0.3 }
+    };
+  }
+
+  async function triggerWorkbookDownload(wb, fileName) {
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  async function downloadServiceTypeAvgExcel() {
+    if (state.mergedRecords.length === 0) {
+      notify('Upload at least one service center file first', 'error');
+      return;
+    }
+
+    const dateStamp = state.cutoffDateIso;
+    const displayDate = formatDisplayDate(dateStamp);
+    const fileName = `Open_Pending_ServiceType_Avg_Aging_${dateStamp}.xlsx`;
+    const orderedBranches = getOrderedCardBranches();
+
+    const avgAllMatrix = computeServiceTypeAvgAgingMatrix(state.mergedRecords, orderedBranches, 'all');
+    const avgD7Matrix = computeServiceTypeAvgAgingMatrix(state.mergedRecords, orderedBranches, 'd7');
+    const countAllMatrix = computeServiceTypeCountMatrix(state.mergedRecords, orderedBranches, 'all');
+    const countD7Matrix = computeServiceTypeCountMatrix(state.mergedRecords, orderedBranches, 'd7');
+
+    if (typeof ExcelJS !== 'undefined') {
+      const wb = new ExcelJS.Workbook();
+      wb.creator = 'GSPN Tools';
+      wb.created = new Date();
+
+      const subtitle = `Cutoff Date: ${displayDate}  ·  Active Branches: ${avgAllMatrix.rows.length}  ·  Total Open Calls: ${state.mergedRecords.length.toLocaleString()}`;
+
+      // Sheet 1: Service Type Average Aging (All Calls + D+7 Calls + Colour Coding Legend)
+      const wsAvg = wb.addWorksheet('Service Type Avg Aging');
+      appendSheetTitleHeader(wsAvg, 'Open Pending Average Aging Report by Service Type', subtitle, 6);
+      appendGroupedServiceTypeExcelBlock(wsAvg, avgAllMatrix, true);
+      wsAvg.addRow([]).height = 16;
+      wsAvg.addRow([]).height = 14;
+      appendGroupedServiceTypeExcelBlock(wsAvg, avgD7Matrix, true);
+      appendColorCodingLegendToSheet(wsAvg);
+      applyGroupedSheetLayout(wsAvg);
+
+      // Sheet 2: Service Type Counts (All Calls + D+7 Calls for side-by-side reference)
+      const wsCounts = wb.addWorksheet('Service Type Counts');
+      appendSheetTitleHeader(wsCounts, 'Open Pending Count Report by Service Type', subtitle, 6);
+      appendGroupedServiceTypeExcelBlock(wsCounts, countAllMatrix, false);
+      wsCounts.addRow([]).height = 16;
+      wsCounts.addRow([]).height = 14;
+      appendGroupedServiceTypeExcelBlock(wsCounts, countD7Matrix, false);
+      applyGroupedSheetLayout(wsCounts);
+
+      await triggerWorkbookDownload(wb, fileName);
+      notify(`Exported ${fileName} (Average Aging, Counts & Colour Coding)`, 'success');
+      return;
+    }
+
+    if (typeof XLSX !== 'undefined') {
+      const wb = XLSX.utils.book_new();
+      const toAvgAoa = (m) => [
+        ['Open Pending', m.bannerLabel],
+        ['Branch', ...SVC_COUNT_GROUPS, 'TOTAL'],
+        ...[...m.rows, m.totalRow].map(r => [r.branch, ...SVC_COUNT_GROUPS.map(g => r.groups[g].numeric), r.total.numeric])
+      ];
+      const ws = XLSX.utils.aoa_to_sheet([...toAvgAoa(avgAllMatrix), [], [], ...toAvgAoa(avgD7Matrix), ...buildColorCodingLegendAoa()]);
+      XLSX.utils.book_append_sheet(wb, ws, 'Service Type Avg Aging');
+      XLSX.writeFile(wb, fileName);
+      notify(`Exported ${fileName}`, 'success');
+    }
+  }
+
   async function downloadMergedExcel() {
     if (state.mergedRecords.length === 0) {
       notify('Upload at least one service center file first', 'error');
@@ -2309,27 +3015,30 @@
     }
 
     const dateStamp = state.cutoffDateIso;
+    const displayDate = formatDisplayDate(dateStamp);
     const fileName = `Open_Pending_Merged_Report_${dateStamp}.xlsx`;
-    const { rows: branchRows, overallRow } = computeBranchAverageMatrix(state.mergedRecords, getOrderedCardBranches());
+    const orderedBranches = getOrderedCardBranches();
+    const { rows: branchRows, overallRow } = computeBranchAverageMatrix(state.mergedRecords, orderedBranches);
     const allBranchRows = branchRows.length > 1 ? [...branchRows, overallRow] : branchRows;
-    const { avgMatrix: prodAvgMatrix } = computeProductSummaryMatrix(state.mergedRecords);
+    const { avgMatrix: prodAvgMatrix, allCols: prodAllCols } = computeProductSummaryMatrix(state.mergedRecords);
+    const avgAllMatrix = computeServiceTypeAvgAgingMatrix(state.mergedRecords, orderedBranches, 'all');
+    const avgD7Matrix = computeServiceTypeAvgAgingMatrix(state.mergedRecords, orderedBranches, 'd7');
+    const countAllMatrix = computeServiceTypeCountMatrix(state.mergedRecords, orderedBranches, 'all');
+    const countD7Matrix = computeServiceTypeCountMatrix(state.mergedRecords, orderedBranches, 'd7');
 
     if (typeof ExcelJS !== 'undefined') {
       const wb = new ExcelJS.Workbook();
       wb.creator = 'GSPN Tools';
       wb.created = new Date();
 
-      const thinBorder = {
-        top: { style: 'thin', color: { argb: 'FF000000' } },
-        left: { style: 'thin', color: { argb: 'FF000000' } },
-        bottom: { style: 'thin', color: { argb: 'FF000000' } },
-        right: { style: 'thin', color: { argb: 'FF000000' } }
-      };
+      const { thin: thinBorder, totalTop } = buildExcelBorders();
+      const summaryMeta = `Cutoff Date: ${displayDate}  ·  Active Branches: ${branchRows.length}  ·  Total Open Calls: ${state.mergedRecords.length.toLocaleString()}`;
 
-      // Sheet 1: Branch Average Aging (Exact visual match to screenshot & /reports.html)
+      // Sheet 1: Branch Average Aging (Spacious formatting + heatmap scale)
       const wsBranch = wb.addWorksheet('Branch Average Aging');
+      appendSheetTitleHeader(wsBranch, 'Service Center Average Aging Report (Detailed)', summaryMeta, SERVICE_TYPE_COLS.length + 2);
       const headerRow1 = wsBranch.addRow(['Average Aging', ...SERVICE_TYPE_COLS, 'Total']);
-      headerRow1.height = 28;
+      headerRow1.height = 30;
       headerRow1.eachCell(cell => {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFC000' } };
         cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF000000' } };
@@ -2343,9 +3052,9 @@
         vals.push(row.total.count > 0 ? Number(row.total.style.display) : 0);
 
         const exRow = wsBranch.addRow(vals);
-        exRow.height = 24;
+        exRow.height = row.isTotalRow ? 28 : 26;
         exRow.eachCell((cell, colIdx) => {
-          cell.border = thinBorder;
+          cell.border = row.isTotalRow ? totalTop : thinBorder;
           if (colIdx === 1) {
             cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: row.isTotalRow ? 'FFFFC000' : 'FFFFFFFF' } };
             cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF000000' } };
@@ -2354,75 +3063,46 @@
             const isTotalCol = colIdx === SERVICE_TYPE_COLS.length + 2;
             const metaCell = isTotalCol ? row.total : row.cells[SERVICE_TYPE_COLS[colIdx - 2]];
             cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: hexToArgb(metaCell.style.bg) } };
-            cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+            cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: hexToArgb(metaCell.style.text) } };
             cell.alignment = { horizontal: 'center', vertical: 'middle' };
-            if (metaCell.count > 0) cell.numFmt = '0.0';
+            cell.numFmt = metaCell.count > 0 ? '0.0' : '0';
           }
         });
       });
 
-      wsBranch.getColumn(1).width = 20;
+      appendColorCodingLegendToSheet(wsBranch);
+
+      wsBranch.getColumn(1).width = 24;
       for (let i = 2; i <= SERVICE_TYPE_COLS.length + 2; i++) {
-        wsBranch.getColumn(i).width = 13;
+        wsBranch.getColumn(i).width = 14;
       }
+      wsBranch.views = [{ showGridLines: true }];
+      wsBranch.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
 
-      // Sheet 2: Service Type Counts (All Calls & D+7 Calls, matching user screenshot)
+      // Sheet 2: Service Type Average Aging (Grouped IH/PS, IIDM, CC/CI, RH/SR, TOTAL — All & D+7 + Colour Coding)
+      const wsGroupAvg = wb.addWorksheet('Service Type Avg Aging');
+      appendSheetTitleHeader(wsGroupAvg, 'Open Pending Average Aging Report by Service Type', summaryMeta, 6);
+      appendGroupedServiceTypeExcelBlock(wsGroupAvg, avgAllMatrix, true);
+      wsGroupAvg.addRow([]).height = 16;
+      wsGroupAvg.addRow([]).height = 14;
+      appendGroupedServiceTypeExcelBlock(wsGroupAvg, avgD7Matrix, true);
+      appendColorCodingLegendToSheet(wsGroupAvg);
+      applyGroupedSheetLayout(wsGroupAvg);
+
+      // Sheet 3: Service Type Counts (All Calls & D+7 Calls with matching spacing)
       const wsCounts = wb.addWorksheet('Service Type Counts');
-      const appendCountBlock = (countMatrix) => {
-        const bannerRow = wsCounts.addRow(['Open Pending', countMatrix.bannerLabel, '', '', '', '']);
-        bannerRow.height = 26;
-        wsCounts.mergeCells(bannerRow.number, 2, bannerRow.number, 6);
-        bannerRow.eachCell({ includeEmpty: true }, (cell, colIdx) => {
-          if (colIdx > 6) return;
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF92D050' } };
-          cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF000000' } };
-          cell.alignment = { horizontal: 'center', vertical: 'middle' };
-          cell.border = thinBorder;
-        });
+      appendSheetTitleHeader(wsCounts, 'Open Pending Count Report by Service Type', summaryMeta, 6);
+      appendGroupedServiceTypeExcelBlock(wsCounts, countAllMatrix, false);
+      wsCounts.addRow([]).height = 16;
+      wsCounts.addRow([]).height = 14;
+      appendGroupedServiceTypeExcelBlock(wsCounts, countD7Matrix, false);
+      applyGroupedSheetLayout(wsCounts);
 
-        const subRow = wsCounts.addRow(['Branch', ...SVC_COUNT_GROUPS, 'TOTAL']);
-        subRow.height = 24;
-        subRow.eachCell(cell => {
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFCC' } };
-          cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF000000' } };
-          cell.alignment = { horizontal: 'center', vertical: 'middle' };
-          cell.border = thinBorder;
-        });
-
-        const rowsToWrite = [...countMatrix.rows, countMatrix.totalRow];
-        rowsToWrite.forEach(row => {
-          const vals = [row.branch, ...SVC_COUNT_GROUPS.map(g => row.groups[g] || 0), row.total];
-          const exRow = wsCounts.addRow(vals);
-          exRow.height = 22;
-          exRow.eachCell((cell, colIdx) => {
-            cell.border = thinBorder;
-            cell.alignment = { horizontal: 'center', vertical: 'middle' };
-            if (colIdx === 1) {
-              cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8CBAD' } };
-              cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF000000' } };
-            } else {
-              cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
-              cell.font = { name: 'Calibri', size: 11, bold: row.isTotalRow || colIdx === 6, color: { argb: 'FF000000' } };
-            }
-          });
-        });
-      };
-
-      const countAllMatrix = computeServiceTypeCountMatrix(state.mergedRecords, getOrderedCardBranches(), 'all');
-      const countD7Matrix = computeServiceTypeCountMatrix(state.mergedRecords, getOrderedCardBranches(), 'd7');
-      appendCountBlock(countAllMatrix);
-      wsCounts.addRow([]);
-      appendCountBlock(countD7Matrix);
-      wsCounts.getColumn(1).width = 18;
-      for (let i = 2; i <= 6; i++) {
-        wsCounts.getColumn(i).width = 14;
-      }
-
-      // Sheet 3: Product-Wise Summary (Overall with RH/SR row & Total column)
-      const { allCols: prodAllCols } = computeProductSummaryMatrix(state.mergedRecords);
+      // Sheet 4: Product-Wise Summary (Overall with RH/SR row & Total column + Colour Coding Legend)
       const wsProd = wb.addWorksheet('Product-Wise Aging');
+      appendSheetTitleHeader(wsProd, 'Product-Wise Average Aging Breakdown', summaryMeta, prodAllCols.length + 1);
       const prodHeader = wsProd.addRow(['Average Aging', ...prodAllCols]);
-      prodHeader.height = 26;
+      prodHeader.height = 30;
       prodHeader.eachCell(cell => {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFC000' } };
         cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF000000' } };
@@ -2430,11 +3110,12 @@
         cell.border = thinBorder;
       });
       PRODUCT_SUMMARY_ROWS.forEach(rKey => {
+        const isTotalRow = rKey === 'Total';
         const vals = [rKey, ...prodAllCols.map(p => prodAvgMatrix[rKey][p].count > 0 ? Number(prodAvgMatrix[rKey][p].style.display) : 0)];
         const exRow = wsProd.addRow(vals);
-        exRow.height = 23;
+        exRow.height = isTotalRow ? 28 : 26;
         exRow.eachCell((cell, colIdx) => {
-          cell.border = thinBorder;
+          cell.border = isTotalRow ? totalTop : thinBorder;
           if (colIdx === 1) {
             cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFC000' } };
             cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF000000' } };
@@ -2443,22 +3124,25 @@
             const pCol = prodAllCols[colIdx - 2];
             const metaCell = prodAvgMatrix[rKey][pCol];
             cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: hexToArgb(metaCell.style.bg) } };
-            cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+            cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: hexToArgb(metaCell.style.text) } };
             cell.alignment = { horizontal: 'center', vertical: 'middle' };
-            if (metaCell.count > 0) cell.numFmt = '0.0';
+            cell.numFmt = metaCell.count > 0 ? '0.0' : '0';
           }
         });
       });
-      wsProd.columns.forEach((col, i) => { col.width = i === 0 ? 18 : 13; });
+      appendColorCodingLegendToSheet(wsProd);
+      wsProd.columns.forEach((col, i) => { col.width = i === 0 ? 24 : 14; });
+      wsProd.views = [{ showGridLines: true }];
+      wsProd.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
 
-      // Sheet 3: Merged Single-File Dataset (All Service Centers Combined with Original Columns)
+      // Sheet 5: Merged Single-File Dataset (All Service Centers Combined with Original Columns)
       const wsMerged = wb.addWorksheet('Merged Open Pending');
       const mergedHeaders = ['Branch', 'ASC Code', 'SLA Type', 'Aging (Days)', 'Product', ...state.mergedRawColumns];
       const mhRow = wsMerged.addRow(mergedHeaders);
-      mhRow.height = 24;
+      mhRow.height = 28;
       mhRow.eachCell(cell => {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F2E59' } };
-        cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FFFFFFFF' } };
+        cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
         cell.alignment = { horizontal: 'left', vertical: 'middle' };
         cell.border = {
           top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
@@ -2477,25 +3161,21 @@
           r.product,
           ...state.mergedRawColumns.map(c => (r.rawAligned && r.rawAligned[c]) ? r.rawAligned[c] : '')
         ];
-        wsMerged.addRow(line);
+        const dataRow = wsMerged.addRow(line);
+        dataRow.height = 22;
+        dataRow.eachCell(cell => {
+          cell.font = { name: 'Calibri', size: 10.5, color: { argb: 'FF0F172A' } };
+          cell.alignment = { vertical: 'middle' };
+        });
       });
 
       wsMerged.views = [{ state: 'frozen', ySplit: 1 }];
       wsMerged.columns.forEach((col, idx) => {
         const h = mergedHeaders[idx] || '';
-        col.width = Math.max(13, Math.min(30, h.length + 5));
+        col.width = Math.max(14, Math.min(32, h.length + 6));
       });
 
-      const buffer = await wb.xlsx.writeBuffer();
-      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      await triggerWorkbookDownload(wb, fileName);
       notify(`Downloaded ${fileName} (${state.mergedRecords.length.toLocaleString()} merged calls)`, 'success');
       return;
     }
@@ -2503,6 +3183,13 @@
     // Fallback via SheetJS
     if (typeof XLSX !== 'undefined') {
       const wb = XLSX.utils.book_new();
+      const toAvgAoa = (m) => [
+        ['Open Pending', m.bannerLabel],
+        ['Branch', ...SVC_COUNT_GROUPS, 'TOTAL'],
+        ...[...m.rows, m.totalRow].map(r => [r.branch, ...SVC_COUNT_GROUPS.map(g => r.groups[g].numeric), r.total.numeric])
+      ];
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([...toAvgAoa(avgAllMatrix), [], [], ...toAvgAoa(avgD7Matrix), ...buildColorCodingLegendAoa()]), 'Service Type Avg Aging');
+
       const mergedHeaders = ['Branch', 'ASC Code', 'SLA Type', 'Aging (Days)', 'Product', ...state.mergedRawColumns];
       const aoa = [mergedHeaders, ...state.mergedRecords.map(r => [
         r.branch, r.ascCode, r.typeLabel, r.aging, r.product,
@@ -2581,6 +3268,12 @@
     const btnCopySvcCount = document.getElementById('btnCopySvcCountReport');
     if (btnCopySvcCount) btnCopySvcCount.addEventListener('click', copyServiceTypeCountReport);
 
+    const btnCopySvcGroupAvg = document.getElementById('btnCopySvcGroupAvgReport');
+    if (btnCopySvcGroupAvg) btnCopySvcGroupAvg.addEventListener('click', copyServiceTypeAvgAgingReport);
+
+    const btnExportSvcGroupAvg = document.getElementById('btnExportSvcGroupAvgExcel');
+    if (btnExportSvcGroupAvg) btnExportSvcGroupAvg.addEventListener('click', downloadServiceTypeAvgExcel);
+
     const btnCopyProd = document.getElementById('btnCopyProductReport');
     if (btnCopyProd) btnCopyProd.addEventListener('click', copyProductReport);
 
@@ -2598,6 +3291,12 @@
     const btnCountD7 = document.getElementById('btnCountReportD7');
     if (btnCountAll) btnCountAll.addEventListener('click', () => { state.countReportMode = 'all'; renderServiceTypeCountTable(); });
     if (btnCountD7) btnCountD7.addEventListener('click', () => { state.countReportMode = 'd7'; renderServiceTypeCountTable(); });
+
+    // Grouped Service Type Average Aging Report Mode Switch (All Calls vs D+7 Calls)
+    const btnGroupAvgAll = document.getElementById('btnGroupAvgAll');
+    const btnGroupAvgD7 = document.getElementById('btnGroupAvgD7');
+    if (btnGroupAvgAll) btnGroupAvgAll.addEventListener('click', () => { state.groupAvgReportMode = 'all'; renderServiceTypeAvgAgingTable(); });
+    if (btnGroupAvgD7) btnGroupAvgD7.addEventListener('click', () => { state.groupAvgReportMode = 'd7'; renderServiceTypeAvgAgingTable(); });
 
     // Product Matrix Mode Switch & Scope Selector
     const btnProdAvg = document.getElementById('btnProductMatrixAvg');
@@ -2645,6 +3344,32 @@
         const removeBtn = e.target.closest('.btn-remove-card');
         if (removeBtn) {
           removeServiceCenterCard(removeBtn.dataset.removeCard);
+        }
+      });
+
+      // Strict per-row drag & drop: dropping files on a branch row adds them ONLY to that branch
+      rowsContainer.addEventListener('dragover', (e) => {
+        const rowEl = e.target.closest('[data-drop-card]');
+        if (!rowEl) return;
+        e.preventDefault();
+        const surface = rowEl.querySelector('.svc-row-drop-surface');
+        if (surface) surface.classList.add('ring-2', 'ring-blue-500', 'bg-blue-50/70');
+      });
+      rowsContainer.addEventListener('dragleave', (e) => {
+        const rowEl = e.target.closest('[data-drop-card]');
+        if (!rowEl || rowEl.contains(e.relatedTarget)) return;
+        const surface = rowEl.querySelector('.svc-row-drop-surface');
+        if (surface) surface.classList.remove('ring-2', 'ring-blue-500', 'bg-blue-50/70');
+      });
+      rowsContainer.addEventListener('drop', (e) => {
+        const rowEl = e.target.closest('[data-drop-card]');
+        if (!rowEl) return;
+        e.preventDefault();
+        const surface = rowEl.querySelector('.svc-row-drop-surface');
+        if (surface) surface.classList.remove('ring-2', 'ring-blue-500', 'bg-blue-50/70');
+        const cardId = rowEl.dataset.dropCard;
+        if (cardId && e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          dropFilesDirectlyOnCard(cardId, e.dataTransfer.files);
         }
       });
     }
@@ -2862,11 +3587,16 @@
     SVC_COUNT_GROUPS,
     PRODUCT_COLS,
     PRODUCT_SUMMARY_ROWS,
+    COLOR_CODING_RULES,
+    getServiceTypeColorThresholds,
     parseDateAny,
     parseDelimitedTextToGrid,
+    parseSpreadsheetMlXmlToGrid,
+    parseSpreadsheetFileToGrid,
     parseGridToFilePayload,
     computeBranchAverageMatrix,
     computeServiceTypeCountMatrix,
+    computeServiceTypeAvgAgingMatrix,
     computeProductSummaryMatrix,
     getHeatmapStyle,
     evaluateRecordMetrics,
@@ -2880,6 +3610,9 @@
     rebuildMergedRecords,
     buildBranchReportHtmlAndTsv,
     buildServiceTypeCountHtmlAndTsv,
+    buildServiceTypeAvgAgingHtmlAndTsv,
+    appendColorCodingLegendToSheet,
+    downloadServiceTypeAvgExcel,
     getState: () => state
   };
 

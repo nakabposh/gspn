@@ -25,7 +25,16 @@
   const CROSS_PAGE_STORAGE_KEY = 'gspn_extracted_data';
 
   const PRODUCT_COLS = ['REF', 'WM', 'DTV', 'AC', 'IT', 'Other'];
-  const SUMMARY_ROWS = ['IH/PS', 'IIDM', 'CC/CI', 'Total'];
+  const SUMMARY_ROWS = ['IH/PS', 'IIDM', 'CC/CI', 'RH/SR', 'Total'];
+  const COLOR_CODING_RULES = [
+    { name: 'Stock Repair',         code: 'SR', greenLt: 4,   yellowMax: 7, greenLabel: '< 4',  yellowLabel: '4<>7',   redLabel: '>7' },
+    { name: 'Initial Installation', code: 'II', greenLt: 1.5, yellowMax: 2, greenLabel: '<1.5', yellowLabel: '1.5<>2', redLabel: '>2' },
+    { name: 'IN-HOME',              code: 'IH', greenLt: 2,   yellowMax: 3, greenLabel: '< 2',  yellowLabel: '2<>3',   redLabel: '>3' },
+    { name: 'Customer Care',        code: 'CC', greenLt: 2,   yellowMax: 3, greenLabel: '< 2',  yellowLabel: '2<>3',   redLabel: '>3' },
+    { name: 'Pickup Service',       code: 'PS', greenLt: 3,   yellowMax: 5, greenLabel: '< 3',  yellowLabel: '3<>5',   redLabel: '>5' },
+    { name: 'Carry In',             code: 'CI', greenLt: 1.5, yellowMax: 2, greenLabel: '<1.5', yellowLabel: '1.5<>2', redLabel: '>2' },
+    { name: 'Demonstration',        code: 'DM', greenLt: 1.5, yellowMax: 2, greenLabel: '<1.5', yellowLabel: '1.5<>2', redLabel: '>2' }
+  ];
   const STATUS_OPTIONS = [
     'Part Pending',
     'Eng Assign',
@@ -251,23 +260,59 @@
   }
 
   /**
-   * Confirmed fixed heatmap scale for Average Aging cells:
-   * - count === 0: '0' in clean green (#00b050)
-   * - <= 1.5: Green (#2e7d32)
-   * - 1.5 - 2.0: Amber (#d97706)
-   * - > 2.0: Red (#ff0000)
+   * Hardcore Service-Type Colour Coding Rules:
+   * - SR / RH/SR / RH : GREEN < 4   | YELLOW 4<>7   | RED > 7
+   * - IIDM / II / DM  : GREEN < 1.5 | YELLOW 1.5<>2 | RED > 2
+   * - IH / IH/PS      : GREEN < 2   | YELLOW 2<>3   | RED > 3
+   * - CC / CC/CI      : GREEN < 2   | YELLOW 2<>3   | RED > 3
+   * - PS / PU         : GREEN < 3   | YELLOW 3<>5   | RED > 5
+   * - CI              : GREEN < 1.5 | YELLOW 1.5<>2 | RED > 2
+   * - Total / Default : GREEN < 2   | YELLOW 2<>3   | RED > 3
    */
-  function getHeatmapStyle(avgVal, count) {
+  function getServiceTypeColorThresholds(serviceKey) {
+    const k = String(serviceKey || '').trim().toUpperCase();
+    if (k === 'RH' || k.includes('RETURN')) {
+      return { greenLt: 7, yellowMax: 12, code: 'RH' };
+    }
+    if (k === 'SR' || k === 'RH/SR' || k.includes('STOCK')) {
+      return { greenLt: 4, yellowMax: 7, code: 'SR' };
+    }
+    if (k === 'II' || k.includes('INSTALL')) {
+      return { greenLt: 1.5, yellowMax: 2, code: 'II' };
+    }
+    if (k === 'DM' || k.includes('DEMO')) {
+      return { greenLt: 1.5, yellowMax: 2, code: 'DM' };
+    }
+    if (k === 'IIDM') {
+      return { greenLt: 1.5, yellowMax: 2, code: 'IIDM' };
+    }
+    if (k === 'PS' || k === 'PU' || k.includes('PICK')) {
+      return { greenLt: 3, yellowMax: 5, code: 'PS' };
+    }
+    if (k === 'CI' || k.includes('CARRY')) {
+      return { greenLt: 1.5, yellowMax: 2, code: 'CI' };
+    }
+    if (k === 'IH' || k === 'IH/PS' || k.includes('IN-HOME') || k.includes('IN HOME')) {
+      return { greenLt: 2, yellowMax: 3, code: 'IH' };
+    }
+    if (k === 'CC' || k === 'CC/CI' || k.includes('CARE')) {
+      return { greenLt: 2, yellowMax: 3, code: 'CC' };
+    }
+    return { greenLt: 2, yellowMax: 3, code: 'TOTAL' };
+  }
+
+  function getHeatmapStyle(avgVal, count, serviceKey) {
     if (!count || count === 0) {
       return { bg: '#00b050', text: '#ffffff', display: '0', tier: 'zero' };
     }
+    const { greenLt, yellowMax } = getServiceTypeColorThresholds(serviceKey);
     const rounded = Math.round(avgVal * 10) / 10;
     const display = rounded.toFixed(1);
-    if (avgVal <= 1.5) {
-      return { bg: '#3f7d3c', text: '#ffffff', display, tier: 'green' };
+    if (rounded < greenLt) {
+      return { bg: '#00b050', text: '#ffffff', display, tier: 'green' };
     }
-    if (avgVal <= 2.0) {
-      return { bg: '#d97706', text: '#ffffff', display, tier: 'amber' };
+    if (rounded <= yellowMax) {
+      return { bg: '#ffc000', text: '#000000', display, tier: 'yellow' };
     }
     return { bg: '#ff0000', text: '#ffffff', display, tier: 'red' };
   }
@@ -567,34 +612,18 @@
   }
 
   function saveDatasetToStorage() {
-    try {
-      const minimal = state.records.map(r => ({
-        trackingNo: r.trackingNo,
-        cpCode: r.cpCode,
-        cpName: r.cpName,
-        ascRefNo: r.ascRefNo,
-        requestedDate: r.requestedDate,
-        serviceType: r.serviceType,
-        modelCode: r.modelCode,
-        serialNo: r.serialNo,
-        customerName: r.customerName,
-        firstAnticipatedDate: r.firstAnticipatedDate
-      }));
-      localStorage.setItem(STORAGE_DATASET_KEY, JSON.stringify({
-        records: minimal,
-        sourceLabel: state.sourceLabel,
-        cutoffDateIso: state.cutoffDateIso,
-        savedAt: new Date().toISOString()
-      }));
-    } catch (e) {}
+    // Keep uploaded call dataset strictly in-memory for the active session so old
+    // sessions never leak into new uploads. Purge any legacy cached dataset.
+    try { localStorage.removeItem(STORAGE_DATASET_KEY); } catch (e) {}
   }
 
   const SESSION_HANDOFF_KEY = 'gspn_reports_handoff';
 
   function hydrateInitialSession() {
     loadAnnotationsFromStorage();
+    try { localStorage.removeItem(STORAGE_DATASET_KEY); } catch (e) {}
 
-    // 0. Check one-time sessionStorage handoff (e.g. from Tools -> Merge File -> Analyze in Reports)
+    // Only accept explicit one-time sessionStorage handoff (e.g. Tools -> Merge File -> Analyze in Reports)
     try {
       const rawHandoff = sessionStorage.getItem(SESSION_HANDOFF_KEY);
       if (rawHandoff) {
@@ -620,64 +649,8 @@
       }
     } catch (e) {}
 
-    let savedDataset = null;
-    try {
-      const raw = localStorage.getItem(STORAGE_DATASET_KEY);
-      if (raw) savedDataset = JSON.parse(raw);
-    } catch (e) {}
-
-    let crossPageData = null;
-    try {
-      const rawExt = localStorage.getItem(CROSS_PAGE_STORAGE_KEY);
-      if (rawExt) crossPageData = JSON.parse(rawExt);
-    } catch (e) {}
-
-    const lastExtTs = localStorage.getItem(STORAGE_LAST_EXTRACTED_TS) || '';
-    const extHasRows = crossPageData && Array.isArray(crossPageData.data) && crossPageData.data.length > 0;
-    const extTs = crossPageData && crossPageData.timestamp ? String(crossPageData.timestamp) : '';
-    const isFreshCrossPage = extHasRows && extTs && extTs !== lastExtTs;
-
-    // Prefer fresh cross-page handoff (e.g., user just extracted in tools.html and clicked Reports)
-    if (isFreshCrossPage) {
-      const parsed = parseCrossPageObjects(crossPageData.data);
-      if (parsed.length > 0) {
-        state.records = parsed;
-        state.sourceLabel = `Imported from ${crossPageData.source || 'Extraction Tool'}`;
-        try { localStorage.setItem(STORAGE_LAST_EXTRACTED_TS, extTs); } catch (e) {}
-        saveDatasetToStorage();
-        renderAll();
-        notify(`Loaded ${parsed.length} calls from ${crossPageData.source || 'Extraction Tool'}`, 'success');
-        return;
-      }
-    }
-
-    // Otherwise restore saved Reports session
-    if (savedDataset && Array.isArray(savedDataset.records) && savedDataset.records.length > 0) {
-      if (savedDataset.cutoffDateIso) {
-        state.cutoffDateIso = savedDataset.cutoffDateIso;
-      }
-      state.sourceLabel = savedDataset.sourceLabel || 'Saved Browser Session';
-      state.records = buildNormalizedRecords(savedDataset.records);
-      renderAll();
-      return;
-    }
-
-    // Fallback to existing cross-page extracted data if nothing is saved yet
-    if (extHasRows) {
-      const parsed = parseCrossPageObjects(crossPageData.data);
-      if (parsed.length > 0) {
-        state.records = parsed;
-        state.sourceLabel = `Imported from ${crossPageData.source || 'Extraction Tool'}`;
-        if (extTs) {
-          try { localStorage.setItem(STORAGE_LAST_EXTRACTED_TS, extTs); } catch (e) {}
-        }
-        saveDatasetToStorage();
-        renderAll();
-        return;
-      }
-    }
-
-    // Clean empty state — never auto-load fake sample data
+    // Always start clean — never auto-load stale previous sessions or sample data
+    state.records = [];
     renderAll();
   }
 
@@ -730,10 +703,10 @@
 
     state.records.forEach(rec => {
       const p = PRODUCT_COLS.includes(rec.product) ? rec.product : 'Other';
-      // Add to matching Service Group row if it's one of IH/PS, IIDM, CC/CI
-      if (sums[rec.serviceGroup]) {
-        sums[rec.serviceGroup][p] += rec.aging;
-        counts[rec.serviceGroup][p] += 1;
+      const rowGroup = (rec.serviceGroup === 'SR' || rec.serviceGroup === 'RH') ? 'RH/SR' : rec.serviceGroup;
+      if (sums[rowGroup]) {
+        sums[rowGroup][p] += rec.aging;
+        counts[rowGroup][p] += 1;
       }
       // Always include in Total row for that product
       sums['Total'][p] += rec.aging;
@@ -749,7 +722,7 @@
         avgMatrix[rKey][pCol] = {
           avg,
           count: cnt,
-          style: getHeatmapStyle(avg, cnt)
+          style: getHeatmapStyle(avg, cnt, rKey)
         };
       });
     });
@@ -1240,7 +1213,25 @@
       tsvRows.push(tsvLine.join('\t'));
     });
 
-    html += `</table></div>`;
+    html += `</table>`;
+    if (!isCount) {
+      html += `<br/><table border="1" cellpadding="5" cellspacing="0" style="border-collapse:collapse;border:1px solid #000000;font-family:Calibri,Arial,sans-serif;font-size:11px;min-width:440px;">` +
+        `<tr><th colspan="2" style="background-color:#f8fafc;color:#000000;font-weight:700;border:1px solid #000000;padding:5px 10px;text-align:left;">Service Type</th>` +
+        `<th colspan="3" style="background-color:#f8fafc;color:#000000;font-weight:700;border:1px solid #000000;padding:5px 10px;text-align:center;">Colour Coding</th></tr>` +
+        `<tr><th style="background-color:#ffffff;color:#000000;font-weight:700;border:1px solid #000000;padding:5px 10px;text-align:left;">Service Type</th>` +
+        `<th style="background-color:#ffffff;color:#000000;font-weight:700;border:1px solid #000000;padding:5px 10px;text-align:center;">Code</th>` +
+        `<th style="background-color:#00b050;color:#ffffff;font-weight:700;border:1px solid #000000;padding:5px 10px;text-align:center;">GREEN</th>` +
+        `<th style="background-color:#ffc000;color:#000000;font-weight:700;border:1px solid #000000;padding:5px 10px;text-align:center;">YELLOW</th>` +
+        `<th style="background-color:#ff0000;color:#ffffff;font-weight:700;border:1px solid #000000;padding:5px 10px;text-align:center;">RED</th></tr>` +
+        COLOR_CODING_RULES.map(rule =>
+          `<tr><td style="background-color:#ffffff;color:#000000;border:1px solid #000000;padding:5px 10px;text-align:left;">${escapeStr(rule.name)}</td>` +
+          `<td style="background-color:#ffffff;color:#000000;font-weight:700;border:1px solid #000000;padding:5px 10px;text-align:center;">${escapeStr(rule.code)}</td>` +
+          `<td style="background-color:#e2efda;color:#006100;font-weight:700;border:1px solid #000000;padding:5px 10px;text-align:center;">${escapeStr(rule.greenLabel)}</td>` +
+          `<td style="background-color:#fff2cc;color:#7f6000;font-weight:700;border:1px solid #000000;padding:5px 10px;text-align:center;">${escapeStr(rule.yellowLabel)}</td>` +
+          `<td style="background-color:#fce4d6;color:#c00000;font-weight:700;border:1px solid #000000;padding:5px 10px;text-align:center;">${escapeStr(rule.redLabel)}</td></tr>`
+        ).join('') + `</table>`;
+    }
+    html += `</div>`;
     writeClipboardHtmlAndText(
       html,
       tsvRows.join('\n'),
@@ -1352,16 +1343,17 @@
           });
         });
 
-        // Call Count Matrix (starting Row 9)
-        ws.mergeCells('A9:H9');
-        const cTitle = ws.getCell('A9');
+        // Call Count Matrix (starting 2 rows below Average Aging)
+        const countStartRow = 3 + SUMMARY_ROWS.length + 2;
+        ws.mergeCells(countStartRow, 1, countStartRow, PRODUCT_COLS.length + 2);
+        const cTitle = ws.getCell(countStartRow, 1);
         cTitle.value = 'Product × Service Type Call Count Breakdown';
         cTitle.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
         cTitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F2E59' } };
         cTitle.alignment = { vertical: 'middle', horizontal: 'center' };
-        ws.getRow(9).height = 22;
+        ws.getRow(countStartRow).height = 22;
 
-        const cntHead = ws.getRow(10);
+        const cntHead = ws.getRow(countStartRow + 1);
         cntHead.height = 20;
         ['Call Count', ...PRODUCT_COLS, 'Row Total'].forEach((h, i) => {
           const c = cntHead.getCell(i + 1);
@@ -1373,7 +1365,7 @@
         });
 
         SUMMARY_ROWS.forEach((rowKey, rIdx) => {
-          const row = ws.getRow(11 + rIdx);
+          const row = ws.getRow(countStartRow + 2 + rIdx);
           row.height = 20;
           const lbl = row.getCell(1);
           lbl.value = rowKey;
@@ -1400,8 +1392,63 @@
           totC.border = thinBorder;
         });
 
+        // Hardcore Colour Coding Reference Table
+        const ccStart = countStartRow + 2 + SUMMARY_ROWS.length + 2;
+        ws.mergeCells(ccStart, 3, ccStart, 5);
+        const rCcTop = ws.getRow(ccStart);
+        rCcTop.height = 22;
+        for (let c = 1; c <= 5; c++) {
+          const cell = rCcTop.getCell(c);
+          cell.value = c === 3 ? 'Colour Coding' : '';
+          cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FF000000' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: c >= 3 ? 'FFE2E8F0' : 'FFFFFFFF' } };
+          cell.alignment = { vertical: 'middle', horizontal: 'center' };
+          cell.border = thinBorder;
+        }
+
+        const rCcBand = ws.getRow(ccStart + 1);
+        rCcBand.height = 22;
+        const ccBandVals = ['', '', 'GREEN', 'YELLOW', 'RED'];
+        const ccBandFills = ['FFFFFFFF', 'FFFFFFFF', 'FF00B050', 'FFFFC000', 'FFFF0000'];
+        const ccBandFonts = ['FF000000', 'FF000000', 'FFFFFFFF', 'FF000000', 'FFFFFFFF'];
+        for (let c = 1; c <= 5; c++) {
+          const cell = rCcBand.getCell(c);
+          cell.value = ccBandVals[c - 1];
+          cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: ccBandFonts[c - 1] } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ccBandFills[c - 1] } };
+          cell.alignment = { vertical: 'middle', horizontal: 'center' };
+          cell.border = thinBorder;
+        }
+
+        const rCcSub = ws.getRow(ccStart + 2);
+        rCcSub.height = 20;
+        ['Service Type', 'Code', '', '', ''].forEach((val, idx) => {
+          const cell = rCcSub.getCell(idx + 1);
+          cell.value = val;
+          cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF000000' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+          cell.alignment = { vertical: 'middle', horizontal: idx === 0 ? 'left' : 'center' };
+          cell.border = thinBorder;
+        });
+
+        COLOR_CODING_RULES.forEach((rule, idx) => {
+          const r = ws.getRow(ccStart + 3 + idx);
+          r.height = 20;
+          const vals = [rule.name, rule.code, rule.greenLabel, rule.yellowLabel, rule.redLabel];
+          const fills = ['FFFFFFFF', 'FFFFFFFF', 'FFE2EFDA', 'FFFFF2CC', 'FFFCE4D6'];
+          const fonts = ['FF000000', 'FF000000', 'FF006100', 'FF7F6000', 'FFC00000'];
+          vals.forEach((v, cIdx) => {
+            const cell = r.getCell(cIdx + 1);
+            cell.value = v;
+            cell.font = { name: 'Calibri', size: 10, bold: cIdx >= 1, color: { argb: fonts[cIdx] } };
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fills[cIdx] } };
+            cell.alignment = { vertical: 'middle', horizontal: cIdx === 0 ? 'left' : 'center' };
+            cell.border = thinBorder;
+          });
+        });
+
         ws.columns = [
-          { width: 18 }, { width: 13 }, { width: 13 }, { width: 13 },
+          { width: 22 }, { width: 13 }, { width: 13 }, { width: 13 },
           { width: 13 }, { width: 13 }, { width: 13 }, { width: 14 }
         ];
 
@@ -1570,14 +1617,39 @@
 
       if ((ext === 'xlsx' || ext === 'xls') && typeof XLSX !== 'undefined') {
         const buffer = await file.arrayBuffer();
-        const wb = XLSX.read(buffer, { type: 'array', cellDates: false });
-        const firstSheet = wb.Sheets[wb.SheetNames[0]];
-        const aoa = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '', raw: false });
-        const parsed = parseGridToRecords(aoa);
-        combinedRaw.push(...parsed);
+        const bytes = new Uint8Array(buffer);
+        const isZipOrOle = (bytes.length >= 4) && (
+          (bytes[0] === 0x50 && bytes[1] === 0x4B) ||
+          (bytes[0] === 0xD0 && bytes[1] === 0xCF && bytes[2] === 0x11 && bytes[3] === 0xE0)
+        );
+        const headText = !isZipOrOle
+          ? new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(0, Math.min(bytes.length, 8192)))
+          : '';
+
+        if (!isZipOrOle && /<!doctype|<html|<head|<meta|<style|<table|<tr/i.test(headText)) {
+          const htmlText = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+          const grid = parseDelimitedTextToGrid(htmlText);
+          if (window.DateFormatGuard) window.DateFormatGuard.validateGrid(grid, file.name);
+          const parsed = parseGridToRecords(grid);
+          combinedRaw.push(...parsed);
+        } else if (!isZipOrOle && headText.includes('\t') && !/<Workbook\b/i.test(headText)) {
+          const tsvText = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+          const grid = parseDelimitedTextToGrid(tsvText);
+          if (window.DateFormatGuard) window.DateFormatGuard.validateGrid(grid, file.name);
+          const parsed = parseGridToRecords(grid);
+          combinedRaw.push(...parsed);
+        } else {
+          const wb = XLSX.read(buffer, { type: 'array', cellDates: false, cellNF: true, cellText: true });
+          if (window.DateFormatGuard) window.DateFormatGuard.validateWorkbook(wb, file.name);
+          const firstSheet = wb.Sheets[wb.SheetNames[0]];
+          const aoa = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '', raw: true });
+          const parsed = parseGridToRecords(aoa);
+          combinedRaw.push(...parsed);
+        }
       } else {
         const text = await file.text();
         const grid = parseDelimitedTextToGrid(text);
+        if (window.DateFormatGuard) window.DateFormatGuard.validateGrid(grid, file.name);
         const parsed = parseGridToRecords(grid);
         combinedRaw.push(...parsed);
       }

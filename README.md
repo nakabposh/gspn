@@ -8,13 +8,13 @@ A comprehensive operations suite built for authorized Samsung Service Centers (A
 
 - [Overview](#overview)
 - [Key Features & Modules](#key-features--modules)
-  - [1. SALT Report (`saltReport.html`)](#1-salt-report-saltreporthtml)
-  - [2. Multiple Branches Closer (`multiBranchCloser.html`)](#2-multiple-branches-closer-multibranchcloserhtml)
-  - [3. Master Closer (`masterCloser.html`)](#3-master-closer-mastercloserhtml)
-  - [4. Report Maker (`reportMaking.html`)](#4-report-maker-reportmakinghtml)
-  - [5. Open Pending Calls (`openPending.html`)](#5-open-pending-calls-openpendinghtml)
-  - [6. Cancellation Report (`cancellationReport.html`)](#6-cancellation-report-cancellationreporthtml)
-  - [7. SVC Information & Master Roster (`svcInformation.html`)](#7-svc-information--master-roster-svcinformationhtml)
+  - [1. SALT Report (`svc/saltReport.html`)](#1-salt-report-svcsaltreporthtml)
+  - [2. Multiple Branches Closer (`reports/multipleBranchesCloser.html`)](#2-multiple-branches-closer-reportsmultiplebranchescloserhtml)
+  - [3. Master Closer (`reports/masterCloser.html`)](#3-master-closer-reportsmastercloserhtml)
+  - [4. Report Maker (`reports/reportMaking.html`)](#4-report-maker-reportsreportmakinghtml)
+  - [5. Open Pending Calls (`reports/openPending.html`)](#5-open-pending-calls-reportsopenpendinghtml)
+  - [6. Cancellation Report (`reports/cancellationReport.html`)](#6-cancellation-report-reportscancellationreporthtml)
+  - [7. SVC Information & Master Roster (`context/svcInformation.html`)](#7-svc-information--master-roster-contextsvcinformationhtml)
 - [SALT Report Specification & Logic](#salt-report-specification--logic)
   - [VLOOKUP by EngineerId & Composite Names](#vlookup-by-engineerid--composite-names)
   - [Happy Code Rule](#happy-code-rule)
@@ -35,7 +35,7 @@ Authorized Samsung Service Centers process daily call logs through Samsung's Glo
 
 ## 🚀 Key Features & Modules
 
-### 1. SALT Report (`saltReport.html`)
+### 1. SALT Report (`svc/saltReport.html`)
 The **Service & Labor Turnaround (SALT)** report tracks technician efficiency, on-site visit speed, repair duration, and Happy Code verification status.
 - **Smart Data Import**: Drag-and-drop Excel files (`.xlsx`, `.xls`, `.csv`, `.tsv`) or paste raw tab-separated GSPN tables directly.
 - **Auto-VLOOKUP Engine**: Matches each call's `EngineerId` against the active SVC Manpower Roster (`context/manpower.json`) to assign the exact **TL Name** (Team Leader) and **Eng Name** (Engineer Name).
@@ -45,27 +45,27 @@ The **Service & Labor Turnaround (SALT)** report tracks technician efficiency, o
   2. `Eng Summary` (Technician breakdown with Happy Code rates)
   3. `RAW` (Centered Gravity data with highlighted TL/Eng anchors)
 
-### 2. Multiple Branches Closer (`multiBranchCloser.html`)
+### 2. Multiple Branches Closer (`reports/multipleBranchesCloser.html`)
 Consolidates daily closure performance across multiple Samsung branches into a unified matrix view.
 - Supports multi-dataset ingestion: **Morning Open**, **Today Inflow**, and **Current Open**.
 - Segmented service-type toggles: `All Service Types`, `IH + PS` (In-Home & Pick-Up), `IIDM + DM` (Installation & Demo), and `Others`.
 - Real-time closure rate recalculation and multi-branch Excel exports.
 
-### 3. Master Closer (`masterCloser.html`)
+### 3. Master Closer (`reports/masterCloser.html`)
 Deep-dive closure analytics for single-center Consumer Electronics (CE) operations.
 - Product-wise breakdown across AC, Refrigerator, Washing Machine, Audio-Visual, and Commercial Displays.
 - Generates executive email summaries and formatted tabular outputs for management review.
 
-### 4. Report Maker (`reportMaking.html`)
+### 4. Report Maker (`reports/reportMaking.html`)
 Multi-source daily workflow builder allowing ASC managers to compare opening backlogs against incoming workloads to track operational velocity.
 
-### 5. Open Pending Calls (`openPending.html`)
+### 5. Open Pending Calls (`reports/openPending.html`)
 Tracks aging tickets, allocation delays, parts backorders, and escalations to reduce turnaround bottlenecks.
 
-### 6. Cancellation Report (`cancellationReport.html`)
+### 6. Cancellation Report (`reports/cancellationReport.html`)
 Categorizes cancelled and rejected jobs by root cause (customer reschedule, cancellation request, wrong address, technician delay) to monitor operational leakage.
 
-### 7. SVC Information & Master Roster (`svcInformation.html`)
+### 7. SVC Information & Master Roster (`context/svcInformation.html`)
 Centralized management console for ASC technician master data (`context/manpower.json`):
 - Assigns technicians to Team Leaders (e.g. *Sanjeev, Sandeep, Binod, Harry, Khushi, Ravi, Ramji, Sunil, Jitender, Vikash*).
 - Stores unique `EngineerId`, employee codes, contact numbers, and product skillsets.
@@ -123,23 +123,41 @@ The exported Excel workbook (`.xlsx`) uses `ExcelJS` to enforce strict corporate
 ## 📁 Directory Structure
 
 ```plaintext
-├── saltReport.html            # Primary SALT Report UI & processing engine
-├── multiBranchCloser.html     # Consolidated multi-branch closer dashboard
-├── masterCloser.html          # CE single-branch closer analytics
-├── reportMaking.html          # Multi-dataset report generator
-├── openPending.html           # Open & aging calls tracker
-├── cancellationReport.html    # Cancellation & rejected calls auditor
-├── svcInformation.html        # ASC Manpower & technician master editor
+├── index.html                        # Home portal & main dashboard
+├── 404.html                          # Structured fallback page
+├── tools/
+│   ├── tools.html                    # Data Extraction, Combiner & File Merger
+│   └── custom-template.html          # Custom Column Template Builder
+├── reports/
+│   ├── openPending.html              # Multi-SVC Open Pending & Aging Matrix
+│   ├── reportMaking.html             # Multi-dataset Report Maker
+│   ├── masterCloser.html             # CE single-branch closer analytics
+│   ├── multipleBranchesCloser.html   # Consolidated multi-branch closer dashboard
+│   └── cancellationReport.html       # Cancellation & rejected calls auditor
+├── svc/
+│   ├── reports.html                  # SVC Reports & Excel-to-Analytics
+│   ├── closer.html                   # Single MSC SVC Closer tracking
+│   ├── svcCancellation.html          # SVC Cancellation reconciliation
+│   └── saltReport.html               # SALT Report UI & processing engine
 ├── context/
-│   └── manpower.json          # Master technician roster (IDs, Names, TLs)
+│   ├── Context.html                  # Context & 28-column GGN dictionary
+│   ├── formats.html                  # Supported formats & specifications
+│   ├── svcInformation.html           # ASC Manpower & technician master editor
+│   ├── context.json                  # Universal branch & reason configuration
+│   └── manpower.json                 # Master technician roster (IDs, Names, TLs)
+├── extension/
+│   ├── ext+homepage.html             # MioGSPN Chrome Extension homepage
+│   ├── ext+support.html              # MioGSPN Chrome Extension support center
+│   └── ext+privacy-policy.html       # MioGSPN Chrome Extension privacy policy
+├── sample-data/
+│   └── sample_data.xls               # Sample spreadsheet dataset
 ├── assets/
-│   ├── js/                    # Shared context and utility scripts
-│   └── css/                   # Stylesheets and custom utilities
-├── public/
-│   └── assets/                # Reference UI templates and sample assets
-├── server.ts                  # Express backend & API proxy server (Port 3000)
-├── package.json               # Dependencies and scripts
-└── README.md                  # System documentation
+│   ├── css/                          # Stylesheets and custom utilities
+│   ├── data/                         # Static reference data (branches.json)
+│   └── js/                           # Shared engines, parsers & controllers
+├── server.ts                         # Express backend & API server (Port 3000)
+├── package.json                      # Dependencies and scripts
+└── README.md                         # System documentation
 ```
 
 ---
@@ -165,7 +183,7 @@ npm install
 npm run dev
 ```
 
-Visit `http://localhost:3000/saltReport.html` in your browser to access the SALT Report.
+Visit `http://localhost:3000/` (or `http://localhost:3000/svc/saltReport.html` for the SALT Report) in your browser.
 
 ---
 

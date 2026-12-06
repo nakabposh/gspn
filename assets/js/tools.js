@@ -1574,7 +1574,7 @@ function analyzeMergedInReports() {
     showToast('Merged dataset is too large for browser session transfer. Download Excel and upload in Reports.', 'error');
     return;
   }
-  window.location.href = 'reports.html';
+  window.location.href = '../svc/reports.html';
 }
 
 function initMergeDropzoneAndModal() {

@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="../assets/css/main.css">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="../assets/js/dateFormatGuard.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
@@ -85,7 +86,7 @@
             </svg>
           </button>
           <div class="dropdown-menu">
-            <a href="../tools.html" class="dropdown-item">
+            <a href="../tools/tools.html" class="dropdown-item">
               <div class="dropdown-icon icon-blue">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
               </div>
@@ -94,7 +95,7 @@
                 <span class="dropdown-desc">Print Command &amp; Management Lite extractor</span>
               </div>
             </a>
-            <a href="../custom-template.html" class="dropdown-item">
+            <a href="../tools/custom-template.html" class="dropdown-item">
               <div class="dropdown-icon icon-cyan">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
               </div>
@@ -119,7 +120,7 @@
                 <span class="section-tag master-tag">Master Reports</span>
                 <span class="section-sub">Executive &amp; Operations</span>
               </div>
-              <a href="../openPending.html" class="dropdown-item">
+              <a href="../reports/openPending.html" class="dropdown-item">
                 <div class="dropdown-icon icon-rose">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
                 </div>
@@ -128,7 +129,7 @@
                   <span class="dropdown-desc">RC-GD daily tracking &amp; aging matrix</span>
                 </div>
               </a>
-              <a href="../masterCloser.html" class="dropdown-item">
+              <a href="../reports/masterCloser.html" class="dropdown-item">
                 <div class="dropdown-icon icon-green">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 </div>
@@ -137,7 +138,7 @@
                   <span class="dropdown-desc">Morning vs Inflow vs Current Closer %</span>
                 </div>
               </a>
-              <a href="../multipleBranchesCloser.html" class="dropdown-item">
+              <a href="../reports/multipleBranchesCloser.html" class="dropdown-item">
                 <div class="dropdown-icon" style="background:#eff6ff; color:#1d4ed8;">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5"/></svg>
                 </div>
@@ -163,7 +164,7 @@
                 <span class="section-tag svc-tag">SVC (Service Center)</span>
                 <span class="section-sub">Center Analytics &amp; TAT</span>
               </div>
-              <a href="../svcCancellation.html" class="dropdown-item">
+              <a href="svcCancellation.html" class="dropdown-item">
                 <div class="dropdown-icon" style="background:#ffe4e6; color:#e11d48;">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                 </div>
@@ -172,7 +173,7 @@
                   <span class="dropdown-desc">Confirmation vs Requested/Reviewing vs Approved</span>
                 </div>
               </a>
-              <a href="../saltReport.html" class="dropdown-item">
+              <a href="saltReport.html" class="dropdown-item">
                 <div class="dropdown-icon" style="background:#dbeafe; color:#1d4ed8;">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                 </div>
@@ -181,7 +182,7 @@
                   <span class="dropdown-desc">Service Action Lead Time &amp; Happy Code</span>
                 </div>
               </a>
-              <a href="Closer.html" class="dropdown-item active" style="background:#fffbeb; border-left: 3px solid #a66904;">
+              <a href="closer.html" class="dropdown-item active" style="background:#fffbeb; border-left: 3px solid #a66904;">
                 <div class="dropdown-icon" style="background:#fef3c7; color:#a66904;">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 </div>
@@ -202,7 +203,7 @@
             </svg>
           </button>
           <div class="dropdown-menu">
-            <a href="../svcInformation.html" class="dropdown-item">
+            <a href="../context/svcInformation.html" class="dropdown-item">
               <div class="dropdown-icon" style="background:#dbeafe; color:#1e40af;">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
               </div>
@@ -211,7 +212,7 @@
                 <span class="dropdown-desc">Service center manpower roster</span>
               </div>
             </a>
-            <a href="../Context.html" class="dropdown-item">
+            <a href="../context/Context.html" class="dropdown-item">
               <div class="dropdown-icon icon-purple">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
               </div>

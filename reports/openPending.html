@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
   <!-- Main shared site stylesheet (navbar & dropdowns) -->
-  <link rel="stylesheet" href="assets/css/main.css">
+  <link rel="stylesheet" href="../assets/css/main.css">
 
   <!-- Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -38,10 +38,11 @@
   <!-- Chart.js, SheetJS & ExcelJS -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="../assets/js/dateFormatGuard.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 
   <!-- Master Branch Directory -->
-  <script src="assets/js/context.js"></script>
+  <script src="../assets/js/context.js"></script>
 
   <style>
     body {
@@ -109,7 +110,8 @@
     .svc-count-table th,
     .svc-count-table td {
       border: 1px solid #0f172a;
-      padding: 9px 14px;
+      padding: 11px 16px;
+      line-height: 1.45;
       text-align: center;
       font-size: 13px;
       color: #0f172a;
@@ -247,7 +249,7 @@
   <!-- TOP NAVBAR (Consistent across GSPN Tools) -->
   <nav class="top-nav glass-nav no-print">
     <div class="nav-inner">
-      <a href="index.html" class="nav-brand">
+      <a href="../index.html" class="nav-brand">
         <div class="brand-icon">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
@@ -257,7 +259,7 @@
       </a>
 
       <div class="nav-links">
-        <a href="index.html" class="nav-link" id="navHome">Home</a>
+        <a href="../index.html" class="nav-link" id="navHome">Home</a>
 
         <!-- Tools Dropdown -->
         <div class="nav-dropdown" id="dropdownTools">
@@ -268,7 +270,7 @@
             </svg>
           </button>
           <div class="dropdown-menu">
-            <a href="tools.html" class="dropdown-item">
+            <a href="../tools/tools.html" class="dropdown-item">
               <div class="dropdown-icon icon-blue">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
@@ -279,7 +281,7 @@
                 <span class="dropdown-desc">Print Command, Management Lite &amp; File Merger</span>
               </div>
             </a>
-            <a href="custom-template.html" class="dropdown-item">
+            <a href="../tools/custom-template.html" class="dropdown-item">
               <div class="dropdown-icon icon-cyan">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/>
@@ -367,7 +369,7 @@
                 <span class="section-tag svc-tag">SVC (Service Center)</span>
                 <span class="section-sub">Center Analytics &amp; TAT</span>
               </div>
-              <a href="svcCancellation.html" class="dropdown-item">
+              <a href="../svc/svcCancellation.html" class="dropdown-item">
                 <div class="dropdown-icon" style="background:#ffe4e6; color:#e11d48;">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                 </div>
@@ -376,7 +378,7 @@
                   <span class="dropdown-desc">Confirmation vs Requested/Reviewing vs Approved</span>
                 </div>
               </a>
-              <a href="saltReport.html" class="dropdown-item">
+              <a href="../svc/saltReport.html" class="dropdown-item">
                 <div class="dropdown-icon" style="background:#dbeafe; color:#1d4ed8;">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
@@ -387,7 +389,7 @@
                   <span class="dropdown-desc">Lead time, Happy Code YES &amp; Time Trimmer</span>
                 </div>
               </a>
-              <a href="reports.html" class="dropdown-item">
+              <a href="../svc/reports.html" class="dropdown-item">
                 <div class="dropdown-icon icon-orange">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
@@ -398,7 +400,7 @@
                   <span class="dropdown-desc">Excel to Analytics, Average Aging &amp; SLA tracker</span>
                 </div>
               </a>
-              <a href="SVC/Closer.html" class="dropdown-item">
+              <a href="../svc/closer.html" class="dropdown-item">
                 <div class="dropdown-icon" style="background:#fef3c7; color:#b45309;">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
@@ -422,7 +424,7 @@
             </svg>
           </button>
           <div class="dropdown-menu">
-            <a href="Context.html" class="dropdown-item">
+            <a href="../context/Context.html" class="dropdown-item">
               <div class="dropdown-icon icon-purple">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
@@ -433,7 +435,7 @@
                 <span class="dropdown-desc">28 Standard GGN fields &amp; SVC rules</span>
               </div>
             </a>
-            <a href="formats.html" class="dropdown-item">
+            <a href="../context/formats.html" class="dropdown-item">
               <div class="dropdown-icon icon-green">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
@@ -457,7 +459,7 @@
     <section class="bg-white border border-slate-200 rounded-xl px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 no-print">
       <div class="min-w-0">
         <div class="flex items-center gap-2 text-xs text-slate-500 mb-1">
-          <a href="index.html" class="hover:text-slate-800 transition-colors">Home</a>
+          <a href="../index.html" class="hover:text-slate-800 transition-colors">Home</a>
           <span aria-hidden="true">/</span>
           <span>Reports</span>
           <span aria-hidden="true">/</span>
@@ -663,9 +665,9 @@
       <section class="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div class="px-5 py-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
-            <h2 class="font-display text-base font-bold text-slate-900">Service Center Average Aging Report</h2>
+            <h2 class="font-display text-base font-bold text-slate-900">Service Center Average Aging Report (Service Type Wise)</h2>
             <p class="text-xs text-slate-500 mt-0.5">
-              Same calculation &amp; scale as SVC Reports · &le; 1.5 Green · 1.5–2.0 Amber · &gt; 2.0 Red
+              Hardcore Service-Type Colour Coding · SR (&lt;4 / 4–7 / &gt;7) · II, DM &amp; CI (&lt;1.5 / 1.5–2 / &gt;2) · IH &amp; CC (&lt;2 / 2–3 / &gt;3) · PS (&lt;3 / 3–5 / &gt;5)
             </p>
           </div>
 
@@ -733,8 +735,81 @@
             </table>
           </div>
 
-          <!-- Aging Buckets Strip -->
-          <div class="pt-4 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3" id="agingBucketsStrip"></div>
+          <!-- Hardcore Service-Type Colour Coding Reference Table -->
+          <div class="pt-4 border-t border-slate-200">
+            <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+              <div class="overflow-x-auto max-w-xl w-full">
+                <table class="w-full border-collapse text-xs tabular-nums" aria-label="Service Type Colour Coding Rules">
+                  <thead>
+                    <tr>
+                      <th colspan="2" class="border border-slate-800 bg-slate-100 text-slate-900 font-bold px-3 py-1.5 text-left">Service Type Wise Ageing Rules</th>
+                      <th colspan="3" class="border border-slate-800 bg-slate-200 text-slate-900 font-bold px-3 py-1.5 text-center">Colour Coding</th>
+                    </tr>
+                    <tr>
+                      <th class="border border-slate-800 bg-slate-50 text-slate-900 font-bold px-3 py-1.5 text-left">Service Type</th>
+                      <th class="border border-slate-800 bg-slate-50 text-slate-900 font-bold px-3 py-1.5 text-center">Code</th>
+                      <th class="border border-slate-800 bg-[#00b050] text-white font-bold px-3 py-1.5 text-center">GREEN</th>
+                      <th class="border border-slate-800 bg-[#ffc000] text-black font-bold px-3 py-1.5 text-center">YELLOW</th>
+                      <th class="border border-slate-800 bg-[#ff0000] text-white font-bold px-3 py-1.5 text-center">RED</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="border border-slate-800 px-3 py-1 text-slate-800 font-medium">Stock Repair</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold text-slate-900">SR</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold bg-[#e2efda] text-[#006100]">&lt; 4</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold bg-[#fff2cc] text-[#7f6000]">4&lt;&gt;7</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold bg-[#fce4d6] text-[#c00000]">&gt;7</td>
+                    </tr>
+                    <tr>
+                      <td class="border border-slate-800 px-3 py-1 text-slate-800 font-medium">Initial Installation</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold text-slate-900">II</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold bg-[#e2efda] text-[#006100]">&lt;1.5</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold bg-[#fff2cc] text-[#7f6000]">1.5&lt;&gt;2</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold bg-[#fce4d6] text-[#c00000]">&gt;2</td>
+                    </tr>
+                    <tr>
+                      <td class="border border-slate-800 px-3 py-1 text-slate-800 font-medium">IN-HOME</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold text-slate-900">IH</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold bg-[#e2efda] text-[#006100]">&lt; 2</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold bg-[#fff2cc] text-[#7f6000]">2&lt;&gt;3</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold bg-[#fce4d6] text-[#c00000]">&gt;3</td>
+                    </tr>
+                    <tr>
+                      <td class="border border-slate-800 px-3 py-1 text-slate-800 font-medium">Customer Care</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold text-slate-900">CC</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold bg-[#e2efda] text-[#006100]">&lt; 2</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold bg-[#fff2cc] text-[#7f6000]">2&lt;&gt;3</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold bg-[#fce4d6] text-[#c00000]">&gt;3</td>
+                    </tr>
+                    <tr>
+                      <td class="border border-slate-800 px-3 py-1 text-slate-800 font-medium">Pickup Service</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold text-slate-900">PS</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold bg-[#e2efda] text-[#006100]">&lt; 3</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold bg-[#fff2cc] text-[#7f6000]">3&lt;&gt;5</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold bg-[#fce4d6] text-[#c00000]">&gt;5</td>
+                    </tr>
+                    <tr>
+                      <td class="border border-slate-800 px-3 py-1 text-slate-800 font-medium">Carry In</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold text-slate-900">CI</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold bg-[#e2efda] text-[#006100]">&lt;1.5</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold bg-[#fff2cc] text-[#7f6000]">1.5&lt;&gt;2</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold bg-[#fce4d6] text-[#c00000]">&gt;2</td>
+                    </tr>
+                    <tr>
+                      <td class="border border-slate-800 px-3 py-1 text-slate-800 font-medium">Demonstration</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold text-slate-900">DM</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold bg-[#e2efda] text-[#006100]">&lt;1.5</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold bg-[#fff2cc] text-[#7f6000]">1.5&lt;&gt;2</td>
+                      <td class="border border-slate-800 px-3 py-1 text-center font-bold bg-[#fce4d6] text-[#c00000]">&gt;2</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <!-- Aging Buckets Strip -->
+              <div class="flex-1 grid grid-cols-2 sm:grid-cols-3 gap-3" id="agingBucketsStrip"></div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -798,6 +873,82 @@
                 </tr>
               </thead>
               <tbody id="svcCountReportBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3C. GROUPED AVERAGE AGING OPEN PENDING REPORT BY SERVICE TYPE (Exact Same Format as Count Report) -->
+      <section class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h2 class="font-display text-base font-bold text-slate-900">Open Pending Average Aging Report by Service Type</h2>
+            <p class="text-xs text-slate-500 mt-0.5" id="svcGroupAvgSubtitle">
+              Weighted average aging (days) grouped by IH/PS · IIDM · CC/CI · RH/SR · TOTAL across uploaded branches
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <!-- Filter Switch: All Calls vs D+7 Calls (>7d) -->
+            <div class="inline-flex items-center p-1 bg-slate-100 rounded-lg border border-slate-200">
+              <button
+                type="button"
+                id="btnGroupAvgAll"
+                class="px-3 py-1 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-sm transition-colors whitespace-nowrap cursor-pointer"
+              >
+                All Calls <span class="font-mono text-slate-500 ml-1 tabular-nums" id="groupAvgAllBadge">0</span>
+              </button>
+              <button
+                type="button"
+                id="btnGroupAvgD7"
+                class="px-3 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap cursor-pointer"
+              >
+                D+7 Calls (&gt;7d) <span class="font-mono text-rose-600 ml-1 tabular-nums" id="groupAvgD7Badge">0</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              id="btnCopySvcGroupAvgReport"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#0f2e59] hover:bg-[#163d6e] text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2" />
+              </svg>
+              <span>Copy Avg Aging</span>
+            </button>
+
+            <button
+              type="button"
+              id="btnExportSvcGroupAvgExcel"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span>Export Excel</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="p-5">
+          <div class="overflow-x-auto">
+            <table class="svc-count-table" id="svcGroupAvgTable">
+              <thead>
+                <tr class="banner-row">
+                  <th style="width: 18%;">Open Pending</th>
+                  <th colspan="5" id="svcGroupAvgBannerTitle">AVERAGE AGING — ALL CALLS</th>
+                </tr>
+                <tr class="subheader-row">
+                  <th style="width: 18%;">Branch</th>
+                  <th style="width: 16.4%;">IH/PS</th>
+                  <th style="width: 16.4%;">IIDM</th>
+                  <th style="width: 16.4%;">CC/CI</th>
+                  <th style="width: 16.4%;">RH/SR</th>
+                  <th style="width: 16.4%;">TOTAL</th>
+                </tr>
+              </thead>
+              <tbody id="svcGroupAvgBody"></tbody>
             </table>
           </div>
         </div>
@@ -1112,7 +1263,7 @@
                   type="file"
                   id="modalFileInput"
                   class="hidden"
-                  accept=".xlsx,.xls,.csv,.tsv,.txt"
+                  accept=".xls,.xlsx,.csv,.tsv,.txt,.htm,.html"
                   multiple
                 />
                 <div class="w-11 h-11 rounded-xl bg-white border border-slate-200 text-[#0f2e59] flex items-center justify-center mb-2.5 shadow-xs">
@@ -1121,10 +1272,10 @@
                   </svg>
                 </div>
                 <div class="text-sm font-bold text-slate-900">
-                  Drag &amp; drop Excel (.xlsx, .xls), CSV, or TSV files here
+                  Drag &amp; drop GSPN .xls, .xlsx, CSV, or TSV files here
                 </div>
                 <p class="text-xs text-slate-500 mt-1 max-w-md">
-                  Drop one or multiple files for <span class="font-semibold text-slate-800" id="modalDropBranchHint">GGN</span> — headers auto-align and duplicates merge cleanly
+                  Files dropped here are added strictly to <span class="font-semibold text-slate-900" id="modalDropBranchHint">GGN</span> — supports HTML, XML &amp; binary .xls downloads
                 </p>
                 <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
                   <button
@@ -1184,7 +1335,7 @@
           <div class="lg:col-span-5 flex flex-col bg-slate-50 border border-slate-200 rounded-xl p-4 min-w-0">
             <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200">
               <div class="min-w-0">
-                <h4 class="text-xs font-bold text-slate-900 truncate">Staged Files for This Service Center</h4>
+                <h4 id="modalStagedBranchLabel" class="text-xs font-bold text-slate-900 truncate">Staged Files for This Service Center</h4>
                 <div class="text-[11px] font-mono text-slate-500 tabular-nums mt-0.5" id="modalStagedCountLabel">0 files staged</div>
               </div>
               <button
@@ -1332,13 +1483,13 @@
   <!-- BOTTOM NAVBAR (Mobile) -->
   <nav class="bottom-nav glass-nav no-print" id="bottomNav">
     <div class="bottom-nav-inner">
-      <a href="index.html" class="bottom-nav-item" id="navHomeMobile">
+      <a href="../index.html" class="bottom-nav-item" id="navHomeMobile">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>
         </svg>
         <span>Home</span>
       </a>
-      <a href="tools.html" class="bottom-nav-item" id="navToolsMobile">
+      <a href="../tools/tools.html" class="bottom-nav-item" id="navToolsMobile">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
         </svg>
@@ -1350,13 +1501,13 @@
         </svg>
         <span>Master</span>
       </a>
-      <a href="reports.html" class="bottom-nav-item" id="navSvcMobile">
+      <a href="../svc/reports.html" class="bottom-nav-item" id="navSvcMobile">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
         </svg>
         <span>SVC</span>
       </a>
-      <a href="Context.html" class="bottom-nav-item" id="navContextMobile">
+      <a href="../context/Context.html" class="bottom-nav-item" id="navContextMobile">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
         </svg>
@@ -1366,8 +1517,8 @@
   </nav>
 
   <!-- Core Scripts -->
-  <script src="assets/js/core.js"></script>
-  <script src="assets/js/main.js"></script>
-  <script src="assets/js/openPending.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="../assets/js/main.js"></script>
+  <script src="../assets/js/openPending.js"></script>
 </body>
 </html>

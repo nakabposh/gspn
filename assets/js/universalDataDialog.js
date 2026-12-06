@@ -545,6 +545,7 @@
     if (isText) {
       reader.onload = e => {
         const text = e.target.result;
+        if (window.DateFormatGuard) window.DateFormatGuard.validateText(text, file.name);
         document.getElementById('uddPasteTextarea').value = text;
         processInputText(text);
         switchFragment(2);
@@ -560,6 +561,7 @@
           }
           const data = new Uint8Array(e.target.result);
           const wb = XLSX.read(data, { type: 'array' });
+          if (window.DateFormatGuard) window.DateFormatGuard.validateWorkbook(wb, file.name);
           const firstSheet = wb.Sheets[wb.SheetNames[0]];
           const tsv = XLSX.utils.sheet_to_csv(firstSheet, { FS: '\t' });
           document.getElementById('uddPasteTextarea').value = tsv;

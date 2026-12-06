@@ -3295,24 +3295,24 @@
     },
 
     /**
-     * Async fetch of context.json or /api/context
+     * Async fetch of context/context.json (relative-first) or /api/context
      */
     async loadContextJson() {
-      try {
-        const res = await fetch('/context.json');
-        if (res.ok) {
-          return await res.json();
+      const candidates = [
+        'context/context.json',
+        '../context/context.json',
+        './context.json',
+        '/api/context'
+      ];
+      for (const url of candidates) {
+        try {
+          const res = await fetch(url);
+          if (res.ok) {
+            return await res.json();
+          }
+        } catch (e) {
+          // Try next fallback candidate
         }
-      } catch (e) {
-        console.warn('Failed to fetch /context.json, falling back to /api/context or in-memory context', e);
-      }
-      try {
-        const resApi = await fetch('/api/context');
-        if (resApi.ok) {
-          return await resApi.json();
-        }
-      } catch (e) {
-        // Fallback to in-memory representation
       }
       return {
         branches: BRANCHES,

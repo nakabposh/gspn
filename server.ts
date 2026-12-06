@@ -118,30 +118,7 @@ Output MUST be strict JSON matching this schema:
 
 // API endpoint for Universal Context
 app.get(['/api/context', '/api/branches'], (req, res) => {
-  res.sendFile(path.join(__dirname, 'context.json'));
-});
-
-// Direct file handlers for clean aliases (no redirects to avoid redirect loops)
-app.get('/learning', (req, res) => {
-  res.sendFile(path.join(__dirname, 'Context.html'));
-});
-
-app.get('/formats', (req, res) => {
-  res.sendFile(path.join(__dirname, 'formats.html'));
-});
-
-app.get('/context', (req, res) => {
-  res.sendFile(path.join(__dirname, 'Context.html'));
-});
-
-// Direct file handlers for Report Maker (case-insensitive direct sendFile)
-app.get(['/reportmaker', '/reportmaker.html', '/ReportMaker', '/ReportMaker.html', '/reportmaking', '/reportmaking.html'], (req, res) => {
-  res.sendFile(path.join(__dirname, 'reportMaking.html'));
-});
-
-// Direct file handlers for Cancellation Report
-app.get(['/cancellation', '/cancellation.html', '/cancellationreport', '/cancellationreport.html', '/cancellationReport.html'], (req, res) => {
-  res.sendFile(path.join(__dirname, 'cancellationReport.html'));
+  res.sendFile(path.join(__dirname, 'context', 'context.json'));
 });
 
 // Manpower JSON API: Auto-get and save manpower details
@@ -173,40 +150,6 @@ app.post('/api/manpower', (req, res) => {
     console.error('Error saving manpower.json:', err);
     return res.status(500).json({ success: false, error: err.message });
   }
-});
-
-// Direct file handlers for SVC Information subpage of Context
-app.get(['/svcinformation', '/svcinformation.html', '/svcInformation', '/svcInformation.html', '/context/svcinformation.html', '/context/svcInformation.html', '/svc-information'], (req, res) => {
-  res.sendFile(path.join(__dirname, 'svcInformation.html'));
-});
-
-// Direct file handlers for SALT Report under SVC
-app.get(['/saltReport', '/saltReport.html', '/salt-report', '/salt-report.html', '/salt', '/SALT', '/svc/salt', '/svc/saltReport', '/svc/salt-report'], (req, res) => {
-  res.sendFile(path.join(__dirname, 'saltReport.html'));
-});
-
-// Direct file handlers for SVC Closer (case-insensitive direct sendFile)
-app.get(['/svc/closer', '/svc/closer.html', '/SVC/closer', '/SVC/closer.html'], (req, res) => {
-  res.sendFile(path.join(__dirname, 'SVC', 'Closer.html'));
-});
-
-// Direct file handlers for SVC Cancellation (case-insensitive direct sendFile)
-app.get([
-  '/svc/cancellation',
-  '/svc/cancellation.html',
-  '/SVC/Cancellation',
-  '/SVC/Cancellation.html',
-  '/SVC/cancellation',
-  '/SVC/cancellation.html',
-  '/svcCancellation',
-  '/svccancellation',
-  '/svccancellation.html'
-], (req, res) => {
-  res.sendFile(path.join(__dirname, 'svcCancellation.html'));
-});
-
-app.get(['/closer', '/closer.html'], (req, res) => {
-  res.sendFile(path.join(__dirname, 'closer.html'));
 });
 
 // Root route

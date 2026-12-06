@@ -1247,6 +1247,9 @@
       return;
     }
     const slot = closerState.activePasteSlot || 'mrng';
+    if (window.DateFormatGuard) {
+      window.DateFormatGuard.validateText(text, `Pasted (${slot})`);
+    }
     const lines = text.split(/\r?\n/).map(l => l.split('\t'));
     const records = parseGSPNGrid(lines, `pasted_${slot}.tsv`);
     if (records.length === 0) {
@@ -1317,6 +1320,7 @@
         const rows = /<table/i.test(text)
           ? parseHtmlTableRows(text)
           : text.split(/\r?\n/).map(l => l.split(lower.endsWith('.tsv') || text.includes('\t') ? '\t' : ','));
+        if (window.DateFormatGuard) window.DateFormatGuard.validateGrid(rows, fileName);
         const records = parseGSPNGrid(rows, fileName);
         appendToSlotState(slotKey, fileName, records);
         showToast(`Clubbed ${records.length} rows from ${fileName}`);
@@ -1333,12 +1337,14 @@
         if (/<html|<table/i.test(headText)) {
           const fullText = new TextDecoder('utf-8', { fatal: false }).decode(buf);
           const rows = parseHtmlTableRows(fullText);
+          if (window.DateFormatGuard) window.DateFormatGuard.validateGrid(rows, fileName);
           const records = parseGSPNGrid(rows, fileName);
           appendToSlotState(slotKey, fileName, records);
           showToast(`Clubbed ${records.length} rows from ${fileName}`);
           return;
         }
         const workbook = XLSX.read(buf, { type: 'array' });
+        if (window.DateFormatGuard) window.DateFormatGuard.validateWorkbook(workbook, fileName);
         const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
         const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
         const records = parseGSPNGrid(rows, fileName);

@@ -87,35 +87,50 @@
   });
 
   // ── Navigation Active Highlight ─────────────────────────────────────────────
-  var currentPath = window.location.pathname;
-  var currentPage = currentPath.split('/').pop() || 'index.html';
-  if (!currentPage || currentPage === '') currentPage = 'index.html';
-  if (currentPath.indexOf('/context/') !== -1) {
-    currentPage = 'context/' + currentPage;
-  }
+  var currentPath = window.location.pathname.replace(/\/+$/, '');
+  var segments = currentPath.split('/').filter(Boolean);
+  var rawPage = segments.length > 0 ? segments[segments.length - 1] : 'index.html';
+  var parentDir = segments.length > 1 ? segments[segments.length - 2].toLowerCase() : '';
 
-  // Normalize extension if clean URLs are used (e.g. /tools -> tools.html)
-  var plainPage = currentPage.replace('context/', '');
-  if (plainPage && plainPage.indexOf('.') === -1) {
+  var plainPage = rawPage || 'index.html';
+  if (plainPage.indexOf('.') === -1) {
     plainPage = plainPage + '.html';
   }
+  var plainLower = plainPage.toLowerCase();
 
-  // Define route-to-group mappings
+  // Define route-to-group mappings (lowercased for case-safe matching)
   var routeMap = {
     'tools': ['tools.html', 'custom-template.html'],
-    'reports': ['openPending.html', 'reportMaking.html', 'masterCloser.html', 'multipleBranchesCloser.html', 'multiBranchCloser.html', 'cancellationReport.html'],
-    'svc': ['svcCancellation.html', 'saltReport.html', 'reports.html', 'closer.html', 'Closer.html', 'cancellation.html', 'Cancellation.html'],
-    'context': ['Context.html', 'formats.html', 'svcInformation.html', 'context/formats.html', 'context/index.html']
+    'reports': ['openpending.html', 'reportmaking.html', 'mastercloser.html', 'multiplebranchescloser.html', 'cancellationreport.html'],
+    'svc': ['svccancellation.html', 'saltreport.html', 'reports.html', 'closer.html'],
+    'context': ['context.html', 'formats.html', 'svcinformation.html']
   };
+
+  function getGroupForPage(dir, pageLower) {
+    if (routeMap[dir]) return dir;
+    for (var key in routeMap) {
+      if (routeMap[key].indexOf(pageLower) !== -1) return key;
+    }
+    return '';
+  }
+
+  var activeGroup = getGroupForPage(parentDir, plainLower);
+
+  function extractPageLower(href) {
+    if (!href) return '';
+    var clean = href.split('#')[0].split('?')[0].replace(/\/+$/, '');
+    var last = clean.split('/').pop() || 'index.html';
+    if (last.indexOf('.') === -1) last = last + '.html';
+    return last.toLowerCase();
+  }
 
   // 1. Highlight Top Nav links
   var topNavLinks = document.querySelectorAll('.nav-link:not(.nav-dropdown-btn)');
   topNavLinks.forEach(function(link) {
     var href = link.getAttribute('href') || '';
-    var pageName = href.split('/').pop();
-    if (pageName && pageName.indexOf('.') === -1) pageName = pageName + '.html';
+    var pageLower = extractPageLower(href);
     link.classList.remove('active');
-    if (pageName === plainPage || (plainPage === 'index.html' && (pageName === 'index.html' || href === '/' || href === 'index.html' || href === './'))) {
+    if (pageLower === plainLower || (plainLower === 'index.html' && (pageLower === 'index.html' || href === '/' || href === './'))) {
       link.classList.add('active');
     }
   });
@@ -126,25 +141,25 @@
   var svcDd = document.getElementById('dropdownSVC');
   var contextDd = document.getElementById('dropdownContext');
 
-  if (toolsDd && routeMap.tools.indexOf(plainPage) !== -1) {
+  if (toolsDd && activeGroup === 'tools') {
     var b = toolsDd.querySelector('.nav-dropdown-btn');
     if (b) b.classList.add('active');
     toolsDd.classList.add('active');
   }
 
-  if (reportsDd && routeMap.reports.indexOf(plainPage) !== -1) {
+  if (reportsDd && activeGroup === 'reports') {
     var b = reportsDd.querySelector('.nav-dropdown-btn');
     if (b) b.classList.add('active');
     reportsDd.classList.add('active');
   }
 
-  if (svcDd && routeMap.svc.indexOf(plainPage) !== -1) {
+  if (svcDd && activeGroup === 'svc') {
     var b = svcDd.querySelector('.nav-dropdown-btn');
     if (b) b.classList.add('active');
     svcDd.classList.add('active');
   }
 
-  if (contextDd && (routeMap.context.indexOf(currentPage) !== -1 || routeMap.context.indexOf(plainPage) !== -1)) {
+  if (contextDd && activeGroup === 'context') {
     var b = contextDd.querySelector('.nav-dropdown-btn');
     if (b) b.classList.add('active');
     contextDd.classList.add('active');
@@ -153,10 +168,9 @@
   // 3. Highlight specific dropdown items
   var dropdownItems = document.querySelectorAll('.dropdown-item');
   dropdownItems.forEach(function(item) {
-    var href = item.getAttribute('href') || '';
-    var itemPage = href.split('/').pop();
-    if (itemPage && itemPage.indexOf('.') === -1) itemPage = itemPage + '.html';
-    if (itemPage === plainPage || (plainPage.indexOf('formats') !== -1 && itemPage.indexOf('formats') !== -1)) {
+    var itemLower = extractPageLower(item.getAttribute('href') || '');
+    item.classList.remove('active');
+    if (itemLower === plainLower) {
       item.classList.add('active');
     }
   });
@@ -164,18 +178,18 @@
   // 4. Highlight Bottom Nav
   var bottomNavItems = document.querySelectorAll('.bottom-nav-item');
   bottomNavItems.forEach(function(item) {
-    var href = item.getAttribute('href') || '';
-    var itemPage = href.split('/').pop();
-    if (itemPage && itemPage.indexOf('.') === -1) itemPage = itemPage + '.html';
+    var itemLower = extractPageLower(item.getAttribute('href') || '');
     item.classList.remove('active');
 
-    if (itemPage === plainPage || (plainPage === 'index.html' && itemPage === 'index.html')) {
+    if (itemLower === plainLower && (plainLower === 'index.html' || activeGroup === '')) {
       item.classList.add('active');
-    } else if (item.id === 'navMaster' && (plainPage === 'openPending.html' || plainPage === 'reportMaking.html' || plainPage === 'masterCloser.html' || plainPage === 'multipleBranchesCloser.html' || plainPage === 'cancellationReport.html')) {
+    } else if (item.id === 'navTools' && activeGroup === 'tools') {
       item.classList.add('active');
-    } else if (item.id === 'navSvcReports' && routeMap.svc.indexOf(plainPage) !== -1) {
+    } else if (item.id === 'navMaster' && activeGroup === 'reports') {
       item.classList.add('active');
-    } else if (item.id === 'navContext' && (plainPage === 'Context.html' || plainPage === 'formats.html' || plainPage === 'svcInformation.html')) {
+    } else if (item.id === 'navSvcReports' && activeGroup === 'svc') {
+      item.classList.add('active');
+    } else if (item.id === 'navContext' && activeGroup === 'context') {
       item.classList.add('active');
     }
   });

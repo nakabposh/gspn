@@ -8,46 +8,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/main.css">
-  <script>
-    // GitHub Pages Smart Redirect: Handles clean URLs and direct routing
-    (function() {
-      var pathname = window.location.pathname;
-      var segments = pathname.split('/').filter(Boolean);
-      var lastSegment = segments.pop() || '';
-      var cleanName = lastSegment.toLowerCase().replace(/\.html$/, '');
-
-      var routeMap = {
-        '': 'index.html',
-        'home': 'index.html',
-        'index': 'index.html',
-        'tools': 'tools.html',
-        'custom-template': 'custom-template.html',
-        'template': 'custom-template.html',
-        'openpending': 'openPending.html',
-        'open-pending': 'openPending.html',
-        'reportmaking': 'reportMaking.html',
-        'report-making': 'reportMaking.html',
-        'mastercloser': 'masterCloser.html',
-        'master-closer': 'masterCloser.html',
-        'closer': 'masterCloser.html',
-        'cancellation': 'cancellationReport.html',
-        'cancellation-report': 'cancellationReport.html',
-        'cancellationreport': 'cancellationReport.html',
-        'reports': 'reports.html',
-        'svc': 'reports.html',
-        'context': 'Context.html',
-        'formats': 'formats.html',
-        'learning': 'Context.html'
-      };
-
-      var targetPage = routeMap[cleanName];
-      if (targetPage) {
-        // Calculate relative path redirect
-        var currentDir = pathname.substring(0, pathname.lastIndexOf('/') + 1);
-        window.location.replace(currentDir + targetPage + window.location.search + window.location.hash);
-      }
-    })();
-  </script>
   <style>
     body {
       font-family: 'Inter', sans-serif;
@@ -66,14 +26,14 @@
       border: 1px solid #e2e8f0;
       border-radius: 16px;
       padding: 40px;
-      max-width: 640px;
+      max-width: 760px;
       width: 100%;
       text-align: center;
       box-shadow: 0 10px 25px -5px rgba(0,0,0,0.05);
     }
     .nav-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: 10px;
       margin-top: 24px;
       text-align: left;
@@ -119,57 +79,97 @@
     <p style="font-size:13px; color:#64748b; margin:0 0 20px;">The requested URL could not be located. Choose a module from the portal below:</p>
 
     <div class="nav-grid">
-      <a href="index.html" class="nav-box">
+      <a href="index.html" data-root-href="index.html" class="nav-box">
         <span class="nav-box-title">Home Portal</span>
         <span class="nav-box-desc">Main Dashboard</span>
       </a>
-      <a href="tools.html" class="nav-box">
+      <a href="tools/tools.html" data-root-href="tools/tools.html" class="nav-box">
         <span class="nav-box-title">Extraction Tools</span>
         <span class="nav-box-desc">Print &amp; Mgmt Lite</span>
       </a>
-      <a href="custom-template.html" class="nav-box">
+      <a href="tools/custom-template.html" data-root-href="tools/custom-template.html" class="nav-box">
         <span class="nav-box-title">Template Builder</span>
         <span class="nav-box-desc">Column layout profiles</span>
       </a>
-      <a href="openPending.html" class="nav-box">
+      <a href="reports/openPending.html" data-root-href="reports/openPending.html" class="nav-box">
         <span class="nav-box-title">Open Pending</span>
         <span class="nav-box-desc">Daily RC-GD Matrix</span>
       </a>
-      <a href="reportMaking.html" class="nav-box">
+      <a href="reports/reportMaking.html" data-root-href="reports/reportMaking.html" class="nav-box">
         <span class="nav-box-title">Report Maker</span>
         <span class="nav-box-desc">Multi-SVC Reporter</span>
       </a>
-      <a href="masterCloser.html" class="nav-box">
+      <a href="reports/masterCloser.html" data-root-href="reports/masterCloser.html" class="nav-box">
         <span class="nav-box-title">Master Closer</span>
         <span class="nav-box-desc">Closer % Analytics</span>
       </a>
-      <a href="cancellationReport.html" class="nav-box">
+      <a href="reports/multipleBranchesCloser.html" data-root-href="reports/multipleBranchesCloser.html" class="nav-box">
+        <span class="nav-box-title">Multi-Branch Closer</span>
+        <span class="nav-box-desc">Consolidated Branches</span>
+      </a>
+      <a href="reports/cancellationReport.html" data-root-href="reports/cancellationReport.html" class="nav-box">
         <span class="nav-box-title">Cancellation Report</span>
         <span class="nav-box-desc">Cancellation &amp; X09 %</span>
       </a>
-      <a href="svcCancellation.html" class="nav-box">
-        <span class="nav-box-title">SVC Cancellation</span>
-        <span class="nav-box-desc">SVC Reconciliation</span>
-      </a>
-      <a href="reports.html" class="nav-box">
+      <a href="svc/reports.html" data-root-href="svc/reports.html" class="nav-box">
         <span class="nav-box-title">SVC Reports</span>
         <span class="nav-box-desc">Center TAT Analytics</span>
       </a>
-      <a href="Context.html" class="nav-box">
+      <a href="svc/closer.html" data-root-href="svc/closer.html" class="nav-box">
+        <span class="nav-box-title">SVC Closer</span>
+        <span class="nav-box-desc">Single MSC Closure</span>
+      </a>
+      <a href="svc/svcCancellation.html" data-root-href="svc/svcCancellation.html" class="nav-box">
+        <span class="nav-box-title">SVC Cancellation</span>
+        <span class="nav-box-desc">SVC Reconciliation</span>
+      </a>
+      <a href="svc/saltReport.html" data-root-href="svc/saltReport.html" class="nav-box">
+        <span class="nav-box-title">SALT Report</span>
+        <span class="nav-box-desc">Lead Time &amp; Happy Code</span>
+      </a>
+      <a href="context/Context.html" data-root-href="context/Context.html" class="nav-box">
         <span class="nav-box-title">Context &amp; Dict</span>
         <span class="nav-box-desc">28 Standard Fields</span>
       </a>
-      <a href="formats.html" class="nav-box">
+      <a href="context/formats.html" data-root-href="context/formats.html" class="nav-box">
         <span class="nav-box-title">Formats</span>
         <span class="nav-box-desc">File Specifications</span>
+      </a>
+      <a href="context/svcInformation.html" data-root-href="context/svcInformation.html" class="nav-box">
+        <span class="nav-box-title">SVC Information</span>
+        <span class="nav-box-desc">Manpower Directory</span>
       </a>
     </div>
 
     <div style="margin-top:24px;">
-      <a href="index.html" style="display:inline-flex; align-items:center; gap:6px; padding:8px 18px; border-radius:8px; background:#2563eb; color:white; font-size:12px; font-weight:700; text-decoration:none; box-shadow:0 2px 6px rgba(37,99,235,0.3);">
+      <a href="index.html" data-root-href="index.html" style="display:inline-flex; align-items:center; gap:6px; padding:8px 18px; border-radius:8px; background:#2563eb; color:white; font-size:12px; font-weight:700; text-decoration:none; box-shadow:0 2px 6px rgba(37,99,235,0.3);">
         &larr; Return to Home
       </a>
     </div>
   </div>
+
+  <script>
+    // Adjust relative links when 404.html is rendered for a nested unknown URL (e.g., /reports/missing)
+    (function() {
+      var knownDirs = ['tools', 'reports', 'svc', 'context', 'extension', 'sample-data', 'assets'];
+      var parts = window.location.pathname.split('/').filter(Boolean);
+      var depth = 0;
+      for (var i = 0; i < parts.length; i++) {
+        if (knownDirs.indexOf(parts[i].toLowerCase()) !== -1) {
+          depth = parts.length - i;
+          break;
+        }
+      }
+      if (depth > 0) {
+        var prefix = '';
+        for (var d = 0; d < depth; d++) prefix += '../';
+        document.querySelectorAll('[data-root-href]').forEach(function(el) {
+          el.setAttribute('href', prefix + el.getAttribute('data-root-href'));
+        });
+        var css = document.querySelector('link[href="assets/css/main.css"]');
+        if (css) css.setAttribute('href', prefix + 'assets/css/main.css');
+      }
+    })();
+  </script>
 </body>
 </html>
