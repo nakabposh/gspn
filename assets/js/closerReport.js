@@ -1174,7 +1174,14 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ image: base64Data, mimeType: mimeType || 'image/jpeg', slot: targetSlot })
       });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      if (!resp.ok) {
+        let errMsg = `HTTP ${resp.status}`;
+        try {
+          const errBody = await resp.json();
+          if (errBody && errBody.error) errMsg = errBody.error;
+        } catch (_) { /* ignore JSON parse error */ }
+        throw new Error(errMsg);
+      }
       const result = await resp.json();
       if (result.records && Array.isArray(result.records) && result.records.length > 0) {
         const parsed = result.records.map((r, i) => ({
@@ -1235,7 +1242,9 @@
   function applyPasteData() {
     const isImageTab = document.getElementById('tabPanelImage') && !document.getElementById('tabPanelImage').classList.contains('hidden');
     if (isImageTab && closerState.pastedImageData) {
-      extractCallsFromImage(closerState.pastedImageData, 'image/png', closerState.activePasteSlot);
+      const mimeMatch = String(closerState.pastedImageData).match(/^data:([^;]+);base64,/i);
+      const detectedMime = (mimeMatch && mimeMatch[1]) || 'image/png';
+      extractCallsFromImage(closerState.pastedImageData, detectedMime, closerState.activePasteSlot);
       return;
     }
 

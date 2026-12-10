@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GD Summary Report — Branch &amp; IW Parts Analyzer | GSPN Tools</title>
+  <meta name="description" content="Upload multiple GSPN claim files, map Branch Codes automatically, deduplicate by ASC Claim No, and generate clean GD Summary tables with IW Parts Value excluding Status 80 and 95.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Main shared site stylesheet (navbar & dropdowns) -->
+  <link rel="stylesheet" href="../assets/css/main.css">
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            navy: {
+              900: '#0f2e59',
+              800: '#163d6e',
+              700: '#1d4ed8'
+            }
+          },
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            display: ['Outfit', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- SheetJS & ExcelJS -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+
+  <!-- Master Branch Directory -->
+  <script src="../assets/js/context.js"></script>
+
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      background-image: none !important;
+    }
+    .font-display { font-family: 'Outfit', ui-sans-serif, system-ui, sans-serif; }
+    .font-mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    /* Custom subtle scrollbars */
+    .grid-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+    .grid-scroll::-webkit-scrollbar-track { background: #f1f5f9; }
+    .grid-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    .grid-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Clean Neutral GD Summary Table (No Data Cell Color Coding) */
+    .gd-summary-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+    }
+    .gd-summary-table th,
+    .gd-summary-table td {
+      border: 1px solid #0f172a;
+      padding: 10px 14px;
+      font-size: 13px;
+      line-height: 1.4;
+      color: #0f172a;
+      white-space: nowrap;
+    }
+    .gd-summary-table thead th {
+      background-color: #ffc000;
+      color: #0f172a;
+      font-weight: 700;
+    }
+    .gd-summary-table tbody td {
+      background-color: #ffffff;
+    }
+    .gd-summary-table tbody tr:hover td {
+      background-color: #f8fafc;
+    }
+    .gd-summary-table td.branch-cell {
+      text-align: left;
+      font-weight: 700;
+      padding-left: 16px;
+    }
+    .gd-summary-table td.num-cell {
+      text-align: center;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 12.5px;
+    }
+    .gd-summary-table td.val-cell {
+      text-align: right;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 12.5px;
+      padding-right: 16px;
+    }
+    .gd-summary-table tr.grand-total-row td {
+      background-color: #f1f5f9 !important;
+      font-weight: 800;
+      border-top: 2px solid #0f172a;
+    }
+
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOP NAVBAR (Shared GSPN Suite Navigation) -->
+  <nav class="top-nav glass-nav no-print">
+    <div class="nav-inner">
+      <a href="../index.html" class="nav-brand">
+        <div class="brand-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+          </svg>
+        </div>
+        <span class="brand-name">GSPN Tools</span>
+      </a>
+
+      <div class="nav-links">
+        <a href="../index.html" class="nav-link">Home</a>
+
+        <!-- Tools Dropdown -->
+        <div class="nav-dropdown" id="dropdownTools">
+          <button type="button" class="nav-link nav-dropdown-btn" aria-haspopup="true" aria-expanded="false">
+            <span>Tools</span>
+            <svg class="dropdown-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </button>
+          <div class="dropdown-menu">
+            <a href="../tools/tools.html" class="dropdown-item">
+              <div class="dropdown-icon icon-blue">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+                </svg>
+              </div>
+              <div class="dropdown-text">
+                <span class="dropdown-title">Data Extraction &amp; Combiner</span>
+                <span class="dropdown-desc">Print Command &amp; Management Lite extractor</span>
+              </div>
+            </a>
+            <a href="../tools/custom-template.html" class="dropdown-item">
+              <div class="dropdown-icon icon-cyan">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/>
+                </svg>
+              </div>
+              <div class="dropdown-text">
+                <span class="dropdown-title">Template Builder</span>
+                <span class="dropdown-desc">Custom column layout &amp; export profiles</span>
+              </div>
+            </a>
+          </div>
+        </div>
+
+        <!-- Reports Dropdown (Active) -->
+        <div class="nav-dropdown active" id="dropdownReports">
+          <button type="button" class="nav-link nav-dropdown-btn active" aria-haspopup="true" aria-expanded="false">
+            <span>Reports</span>
+            <svg class="dropdown-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </button>
+          <div class="dropdown-menu dropdown-menu-wide">
+            <div class="dropdown-section">
+              <div class="dropdown-section-header">
+                <span class="section-tag master-tag">Master Reports</span>
+                <span class="section-sub">Executive &amp; Operations</span>
+              </div>
+              <a href="openPending.html" class="dropdown-item">
+                <div class="dropdown-icon icon-rose">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                  </svg>
+                </div>
+                <div class="dropdown-text">
+                  <span class="dropdown-title">Open Pending Report</span>
+                  <span class="dropdown-desc">Multi-SVC Average Aging &amp; unified merger</span>
+                </div>
+              </a>
+              <a href="gdSummary.html" class="dropdown-item active">
+                <div class="dropdown-icon" style="background:#fef3c7; color:#b45309;">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                  </svg>
+                </div>
+                <div class="dropdown-text">
+                  <span class="dropdown-title">GD Summary</span>
+                  <span class="dropdown-desc">Branch claims, PU/NPU counts &amp; IW Parts Value</span>
+                </div>
+              </a>
+              <a href="reportMaking.html" class="dropdown-item">
+                <div class="dropdown-icon icon-blue">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+                  </svg>
+                </div>
+                <div class="dropdown-text">
+                  <span class="dropdown-title">Report Maker</span>
+                  <span class="dropdown-desc">Multi-SVC service reporter &amp; mail compiler</span>
+                </div>
+              </a>
+              <a href="masterCloser.html" class="dropdown-item">
+                <div class="dropdown-icon icon-green">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                  </svg>
+                </div>
+                <div class="dropdown-text">
+                  <span class="dropdown-title">Master Closer</span>
+                  <span class="dropdown-desc">Morning vs Inflow vs Current Closer %</span>
+                </div>
+              </a>
+              <a href="cancellationReport.html" class="dropdown-item">
+                <div class="dropdown-icon icon-rose" style="background:#ffe4e6; color:#e11d48;">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                </div>
+                <div class="dropdown-text">
+                  <span class="dropdown-title">Cancellation Report</span>
+                  <span class="dropdown-desc">Cancellation %, X09 % &amp; OW repair analysis</span>
+                </div>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Standalone SVC Dropdown -->
+        <div class="nav-dropdown" id="dropdownSVC">
+          <button type="button" class="nav-link nav-dropdown-btn" aria-haspopup="true" aria-expanded="false">
+            <span>SVC</span>
+            <svg class="dropdown-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </button>
+          <div class="dropdown-menu dropdown-menu-wide">
+            <div class="dropdown-section">
+              <div class="dropdown-section-header">
+                <span class="section-tag svc-tag">SVC (Service Center)</span>
+                <span class="section-sub">Center Analytics &amp; TAT</span>
+              </div>
+              <a href="../svc/svcCancellation.html" class="dropdown-item">
+                <div class="dropdown-icon" style="background:#ffe4e6; color:#e11d48;">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                </div>
+                <div class="dropdown-text">
+                  <span class="dropdown-title">Cancellation</span>
+                  <span class="dropdown-desc">Confirmation vs Requested/Reviewing vs Approved</span>
+                </div>
+              </a>
+              <a href="../svc/saltReport.html" class="dropdown-item">
+                <div class="dropdown-icon" style="background:#dbeafe; color:#1d4ed8;">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                  </svg>
+                </div>
+                <div class="dropdown-text">
+                  <span class="dropdown-title">SALT Report</span>
+                  <span class="dropdown-desc">Lead time, Happy Code YES &amp; Time Trimmer</span>
+                </div>
+              </a>
+              <a href="../svc/reports.html" class="dropdown-item">
+                <div class="dropdown-icon icon-orange">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
+                  </svg>
+                </div>
+                <div class="dropdown-text">
+                  <span class="dropdown-title">SVC Reports &amp; Analytics</span>
+                  <span class="dropdown-desc">Excel to Analytics, Average Aging &amp; SLA tracker</span>
+                </div>
+              </a>
+              <a href="../svc/closer.html" class="dropdown-item">
+                <div class="dropdown-icon" style="background:#fef3c7; color:#b45309;">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                  </svg>
+                </div>
+                <div class="dropdown-text">
+                  <span class="dropdown-title">SVC Closer</span>
+                  <span class="dropdown-desc">Closure tracking: IH/PS, IIDM &amp; CC</span>
+                </div>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Context Dropdown -->
+        <div class="nav-dropdown" id="dropdownContext">
+          <button type="button" class="nav-link nav-dropdown-btn" aria-haspopup="true" aria-expanded="false">
+            <span>Context</span>
+            <svg class="dropdown-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </button>
+          <div class="dropdown-menu">
+            <a href="../context/Context.html" class="dropdown-item">
+              <div class="dropdown-icon icon-purple">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+                </svg>
+              </div>
+              <div class="dropdown-text">
+                <span class="dropdown-title">Context &amp; Column Dictionary</span>
+                <span class="dropdown-desc">Master branch directory &amp; SVC rules</span>
+              </div>
+            </a>
+            <a href="../context/formats.html" class="dropdown-item">
+              <div class="dropdown-icon icon-green">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+                </svg>
+              </div>
+              <div class="dropdown-text">
+                <span class="dropdown-title">Formats &amp; Templates</span>
+                <span class="dropdown-desc">Management Lite &amp; Print Command specs</span>
+              </div>
+            </a>
+            <a href="../context/svcInformation.html" class="dropdown-item">
+              <div class="dropdown-icon icon-blue">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                </svg>
+              </div>
+              <div class="dropdown-text">
+                <span class="dropdown-title">SVC Information</span>
+                <span class="dropdown-desc">Branch engineers &amp; manpower directory</span>
+              </div>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="flex-1 w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-16 space-y-6">
+
+    <!-- Page Title Header -->
+    <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-slate-200">
+      <div>
+        <div class="text-xs text-slate-500 font-medium mb-1">
+          <span>Reports</span>
+          <span class="mx-1.5" aria-hidden="true">/</span>
+          <span class="text-slate-800">GD Summary</span>
+        </div>
+        <h1 class="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">GD Summary Report</h1>
+        <p class="text-sm text-slate-600 mt-1">
+          Upload multiple GSPN claim exports to auto-map branches by Branch Code, deduplicate by ASC Claim No, and compute PU/NPU counts with In-Warranty Parts Value.
+        </p>
+      </div>
+      <div class="text-xs text-slate-500 tabular-nums whitespace-nowrap">
+        <span>Dedupe: ASC Claim No</span>
+        <span class="mx-1.5" aria-hidden="true">·</span>
+        <span>IW Value excludes Status 80 &amp; 95</span>
+      </div>
+    </header>
+
+    <!-- 1. UPLOAD WORKSPACE (Horizontal Split: Drag & Drop + Loaded Files) -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch no-print">
+
+      <!-- Left: Multi-File Drag & Drop Zone -->
+      <div class="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between gap-3 mb-3">
+          <h2 class="font-display text-sm font-bold text-slate-900">Upload GD Claim Files</h2>
+          <button
+            type="button"
+            id="btnOpenPasteModal"
+            class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Paste Data
+          </button>
+        </div>
+
+        <div
+          id="gdDropzone"
+          class="flex-1 border-2 border-dashed border-slate-300 hover:border-[#0f2e59] rounded-lg px-6 py-8 flex flex-col items-center justify-center text-center transition-colors cursor-pointer bg-slate-50/50"
+        >
+          <input
+            type="file"
+            id="gdFileInput"
+            multiple
+            accept=".xls,.xlsx,.csv,.tsv,.txt"
+            class="hidden"
+          />
+          <svg class="w-9 h-9 text-slate-400 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+          </svg>
+          <p class="text-sm font-semibold text-slate-900">Drag and drop multiple GSPN claim files here</p>
+          <p class="text-xs text-slate-500 mt-1">
+            Supports .xls, .xlsx, .csv, .tsv, and .txt · Branch Name is auto-detected from Branch Code (e.g. 0009225951 → Gurgaon-CE)
+          </p>
+          <div class="mt-4 flex items-center gap-3">
+            <button
+              type="button"
+              id="btnBrowseFiles"
+              class="px-4 py-2 text-xs font-semibold text-white bg-[#0f2e59] hover:bg-[#163d6e] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Browse Files
+            </button>
+          </div>
+          <p id="dropzoneStatus" class="hidden mt-3 text-xs font-semibold text-[#0f2e59]"></p>
+        </div>
+      </div>
+
+      <!-- Right: Loaded Files & Deduplication Status -->
+      <div class="lg:col-span-5 bg-white border border-slate-200 rounded-xl flex flex-col overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <h2 class="font-display text-sm font-bold text-slate-900">Loaded Files</h2>
+            <p id="loadedFilesMeta" class="text-xs text-slate-500 mt-0.5 truncate tabular-nums">No files uploaded yet</p>
+          </div>
+          <button
+            type="button"
+            id="btnClearAllFiles"
+            class="hidden px-3 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Clear All
+          </button>
+        </div>
+        <div id="loadedFilesList" class="flex-1 overflow-y-auto max-h-[210px] grid-scroll divide-y divide-slate-100 px-2 py-1">
+          <div class="text-xs text-slate-500 py-4 text-center">
+            Uploaded files will appear here with detected branches and deduplicated row counts.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. KPI OVERVIEW STRIP -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white border border-slate-200 rounded-xl p-4">
+        <div class="text-xs font-medium text-slate-500">Total Unique Calls</div>
+        <div id="kpiTotalCalls" class="mt-1.5 font-mono text-2xl font-bold text-slate-900 tabular-nums">0</div>
+        <div id="kpiBranchesMeta" class="mt-1 text-xs text-slate-500 tabular-nums">0 branches loaded</div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl p-4">
+        <div class="text-xs font-medium text-slate-500">PU (Parts &gt; 0)</div>
+        <div id="kpiPuCalls" class="mt-1.5 font-mono text-2xl font-bold text-slate-900 tabular-nums">0</div>
+        <div id="kpiNpuMeta" class="mt-1 text-xs text-slate-500 tabular-nums">0 NPU calls</div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl p-4">
+        <div class="text-xs font-medium text-slate-500">IW Parts Value</div>
+        <div id="kpiIwParts" class="mt-1.5 font-mono text-2xl font-bold text-slate-900 tabular-nums">0.00</div>
+        <div id="kpiIwMeta" class="mt-1 text-xs text-slate-500 tabular-nums">Excludes Status 80 &amp; 95</div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl p-4">
+        <div class="text-xs font-medium text-slate-500">Excluded Parts (80 / 95)</div>
+        <div id="kpiExcludedParts" class="mt-1.5 font-mono text-2xl font-bold text-slate-700 tabular-nums">0.00</div>
+        <div id="kpiExcludedMeta" class="mt-1 text-xs text-slate-500 tabular-nums">0 OW (80) · 0 Rejected (95)</div>
+      </div>
+    </section>
+
+    <!-- 3. MAIN GD SUMMARY REPORT TABLE (Clean Neutral Grid, No Color Coding) -->
+    <section class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div>
+          <h2 class="font-display text-base font-bold text-slate-900">Branch-Wise GD Summary</h2>
+          <p class="text-xs text-slate-500 mt-0.5">
+            All unique calls counted across Service Types · IW Parts Value sums Parts Amount strictly where Status is not 80 (OW) or 95 (Rejected)
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 no-print">
+          <!-- Compact "Summary" Mode Checkbox -->
+          <label
+            for="chkSummaryMode"
+            class="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-800 select-none cursor-pointer transition-colors whitespace-nowrap shrink-0"
+          >
+            <input
+              type="checkbox"
+              id="chkSummaryMode"
+              class="w-4 h-4 rounded border-slate-300 text-[#0f2e59] focus:ring-[#0f2e59] cursor-pointer"
+            />
+            <span>Summary</span>
+          </label>
+
+          <button
+            type="button"
+            id="btnCopyEmail"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#0f2e59] hover:bg-[#163d6e] text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2" />
+            </svg>
+            <span>Copy for Email</span>
+          </button>
+
+          <button
+            type="button"
+            id="btnDownloadExcel"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Download Excel</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="p-5">
+        <!-- Empty State -->
+        <div id="summaryEmptyState" class="py-12 text-center border border-dashed border-slate-200 rounded-lg bg-slate-50/50">
+          <p class="text-sm font-semibold text-slate-800">No GD claim files loaded</p>
+          <p class="text-xs text-slate-500 mt-1 max-w-lg mx-auto">
+            Drop one or more GSPN claim exports above to calculate Branch-wise IH, PS, II, DM, CC, CI, SR, RH counts, PU, NPU, and In-Warranty Parts Value.
+          </p>
+        </div>
+
+        <!-- Populated Summary Table -->
+        <div id="summaryReportContent" class="hidden overflow-x-auto grid-scroll">
+          <table class="gd-summary-table" id="gdSummaryTable">
+            <thead id="gdSummaryHead"></thead>
+            <tbody id="gdSummaryBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. CALL DETAILS AUDIT & CROSS-CHECK SECTION (Opt-In Lazy Load for Large Files) -->
+    <section class="bg-white border border-slate-200 rounded-xl overflow-hidden no-print">
+      <div class="px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <label for="chkShowCallDetails" class="inline-flex items-center gap-2.5 cursor-pointer select-none pt-0.5">
+            <input
+              type="checkbox"
+              id="chkShowCallDetails"
+              class="w-4 h-4 rounded border-slate-300 text-[#0f2e59] focus:ring-[#0f2e59] cursor-pointer"
+            />
+            <span>
+              <span class="block font-display text-base font-bold text-slate-900 leading-tight">Call Details Verification</span>
+              <span class="block text-xs text-slate-500 mt-0.5">
+                Check to load and inspect individual ASC Claim Nos (deferred by default to keep large 2,000+ row files fast)
+              </span>
+            </span>
+          </label>
+        </div>
+
+        <!-- Segmented Audit Tabs (Visible only when Call Details Verification is checked) -->
+        <div id="auditTabsBar" class="hidden inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg border border-slate-200">
+          <button type="button" data-audit-tab="all" class="px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-sm whitespace-nowrap shrink-0 cursor-pointer">
+            All Calls (<span id="tabCountAll" class="tabular-nums">0</span>)
+          </button>
+          <button type="button" data-audit-tab="pu" class="px-3 py-1.5 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 whitespace-nowrap shrink-0 cursor-pointer">
+            PU (<span id="tabCountPu" class="tabular-nums">0</span>)
+          </button>
+          <button type="button" data-audit-tab="npu" class="px-3 py-1.5 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 whitespace-nowrap shrink-0 cursor-pointer">
+            NPU (<span id="tabCountNpu" class="tabular-nums">0</span>)
+          </button>
+          <button type="button" data-audit-tab="excluded" class="px-3 py-1.5 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 whitespace-nowrap shrink-0 cursor-pointer">
+            Excluded 80 / 95 (<span id="tabCountExcluded" class="tabular-nums">0</span>)
+          </button>
+        </div>
+      </div>
+
+      <!-- Lazy-Loaded Verification Body -->
+      <div id="auditBodyWrapper" class="hidden border-t border-slate-200">
+        <!-- Filter Bar -->
+        <div class="px-5 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <div class="flex-1 min-w-[200px]">
+            <input
+              type="text"
+              id="auditSearchInput"
+              placeholder="Search by ASC Claim No, Samsung Claim No, Model, Status, or Engineer..."
+              class="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#0f2e59]"
+            />
+          </div>
+          <select
+            id="auditFilterBranch"
+            class="px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#0f2e59]"
+          >
+            <option value="ALL">All Branches</option>
+          </select>
+          <select
+            id="auditFilterSvcType"
+            class="px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#0f2e59]"
+          >
+            <option value="ALL">All Service Types</option>
+            <option value="IH">IH</option>
+            <option value="PS">PS</option>
+            <option value="II">II</option>
+            <option value="DM">DM</option>
+            <option value="CC">CC</option>
+            <option value="CI">CI</option>
+            <option value="SR">SR</option>
+            <option value="RH">RH</option>
+          </select>
+        </div>
+
+        <!-- Details Grid -->
+        <div class="overflow-x-auto max-h-[480px] grid-scroll">
+          <table class="w-full border-collapse text-left">
+            <thead class="sticky top-0 z-10 bg-slate-900 text-white text-[11.5px]">
+              <tr>
+                <th class="px-3 py-2.5 font-semibold whitespace-nowrap">Branch</th>
+                <th class="px-3 py-2.5 font-semibold whitespace-nowrap">ASC Claim No</th>
+                <th class="px-3 py-2.5 font-semibold whitespace-nowrap">Samsung Claim No</th>
+                <th class="px-3 py-2.5 font-semibold text-center whitespace-nowrap">Svc Type</th>
+                <th class="px-3 py-2.5 font-semibold whitespace-nowrap">Model</th>
+                <th class="px-3 py-2.5 font-semibold text-center whitespace-nowrap">Status</th>
+                <th class="px-3 py-2.5 font-semibold text-center whitespace-nowrap">PU / NPU</th>
+                <th class="px-3 py-2.5 font-semibold text-right whitespace-nowrap">Parts Amount</th>
+                <th class="px-3 py-2.5 font-semibold text-right whitespace-nowrap">IW Parts Value</th>
+                <th class="px-3 py-2.5 font-semibold whitespace-nowrap">IW Value Rule</th>
+              </tr>
+            </thead>
+            <tbody id="auditTableBody"></tbody>
+          </table>
+        </div>
+
+        <!-- Pagination Footer -->
+        <div class="px-5 py-3 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50/50">
+          <div id="auditPaginationMeta" class="text-xs text-slate-600 tabular-nums">Showing 0 calls</div>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              id="btnAuditPrev"
+              disabled
+              class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              id="btnAuditNext"
+              disabled
+              class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- PASTE DATA MODAL -->
+  <div id="gdPasteModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 no-print">
+    <div class="bg-white border border-slate-200 rounded-xl w-full max-w-2xl overflow-hidden shadow-xl">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="font-display text-base font-bold text-slate-900">Paste GD Claim Table Data</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Paste tab-separated rows copied from Excel or GSPN (include the header row).</p>
+        </div>
+        <button type="button" id="btnClosePasteModal" class="p-1.5 text-slate-500 hover:text-slate-900 rounded-lg cursor-pointer" aria-label="Close modal">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-5">
+        <textarea
+          id="gdPasteTextarea"
+          rows="10"
+          placeholder="ASC Code&#9;Branch Code&#9;ASC Claim No&#9;Samsung Claim No&#9;Service Type&#9;Model&#9;...&#9;Parts Amount&#9;...&#9;Status"
+          class="w-full p-3 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#0f2e59] resize-y"
+        ></textarea>
+      </div>
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2">
+        <button type="button" id="btnCancelPasteModal" class="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg cursor-pointer">
+          Cancel
+        </button>
+        <button type="button" id="btnApplyPasteData" class="px-4 py-2 text-xs font-semibold text-white bg-[#0f2e59] hover:bg-[#163d6e] rounded-lg cursor-pointer">
+          Import Rows
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 no-print"></div>
+
+  <!-- GD Summary Logic -->
+  <script src="../assets/js/gdSummary.js"></script>
+</body>
+</html>
