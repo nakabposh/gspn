@@ -553,6 +553,93 @@
         </div>
       </section>
 
+      <!-- ═════════════════════════════════════════════════════════════════════ -->
+      <!-- MANAGEMENT LITE — OPEN PENDING STATUS SUMMARY (Total DA~VD)          -->
+      <!-- ═════════════════════════════════════════════════════════════════════ -->
+      <section id="opMgmtLiteSummarySection" class="bg-white rounded-2xl border border-slate-200/90 shadow-md p-4 sm:p-6 space-y-5">
+        <!-- Header Bar -->
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+              <h2 class="text-base sm:text-lg font-black tracking-wide text-[#0f2e59] uppercase font-outfit">Open Pending Status Summary</h2>
+              <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 font-extrabold border border-sky-200 tracking-wide">Management Lite</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">Management Lite &middot; Branch-wise DA~VD (REF, WM, AV, AC) Status &amp; Pending Sub-Reason Breakdown</p>
+          </div>
+
+          <!-- Controls: Branch Dropdown + Paste Data + Copy + Excel -->
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Branch Filter Dropdown -->
+            <div class="flex items-center bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 shadow-sm">
+              <label for="opStatusBranchSelect" class="text-[11px] font-extrabold text-slate-500 uppercase mr-2 whitespace-nowrap">Branch:</label>
+              <select id="opStatusBranchSelect" class="bg-transparent text-xs font-bold text-slate-800 focus:outline-none cursor-pointer pr-1">
+                <option value="ALL">All Branches (Combined)</option>
+              </select>
+            </div>
+
+            <!-- Paste Data (Management Lite) Button -->
+            <button id="btnOpenOpPasteModal" type="button" class="px-3.5 py-2 bg-[#0f2e59] hover:bg-[#184685] active:bg-[#0a1f3d] text-white rounded-lg text-xs font-black shadow-sm transition active:scale-95 flex items-center gap-1.5" title="Paste raw copied data from GSPN Management Lite to inspect branch summary">
+              <svg class="w-4 h-4 text-sky-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+              </svg>
+              Paste Data (Management Lite)
+            </button>
+
+            <!-- Copy Status Summary for Email -->
+            <button id="btnCopyOpStatusSummaryMail" type="button" class="px-3 py-2 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white rounded-lg text-xs font-black shadow-sm transition active:scale-95 flex items-center gap-1.5" title="Copy Total DA~VD Status Summary HTML table for Email">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+              Copy for Email
+            </button>
+
+            <!-- Export Status Summary Excel -->
+            <button id="btnExportOpStatusSummaryExcel" type="button" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-sm transition active:scale-95 flex items-center gap-1.5" title="Download Excel workbook with Total DA~VD Status Summary and RAW Data">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+              Export Excel
+            </button>
+          </div>
+        </div>
+
+        <!-- Dynamic Branch KPI Strip -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="opStatusKpiStrip">
+          <div class="rounded-xl border border-sky-200 bg-sky-50/70 px-4 py-3">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-sky-800">Total DA~VD Calls</span>
+              <span id="opKpiBranchTag" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-200/70 text-sky-900">ALL</span>
+            </div>
+            <div id="opKpiTotalCalls" class="text-2xl font-black text-slate-900 font-outfit mt-1 tabular-nums">0</div>
+            <div id="opKpiTotalSub" class="text-[11px] text-slate-500 mt-0.5">REF + WM + AV + AC</div>
+          </div>
+
+          <div class="rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-3">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-blue-800 block">ASC / Eng. Stage</span>
+            <div id="opKpiEngAsc" class="text-2xl font-black text-slate-900 font-outfit mt-1 tabular-nums">0</div>
+            <div id="opKpiEngAscSub" class="text-[11px] text-slate-500 mt-0.5">Assigned + Ack + Eng Assigned</div>
+          </div>
+
+          <div class="rounded-xl border border-orange-200 bg-orange-50/70 px-4 py-3">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-orange-800 block">Total - Pending</span>
+            <div id="opKpiTotalPending" class="text-2xl font-black text-slate-900 font-outfit mt-1 tabular-nums">0</div>
+            <div id="opKpiPendingSub" class="text-[11px] text-slate-500 mt-0.5">Part Pending: 0 &middot; Part Receive: 0</div>
+          </div>
+
+          <div class="rounded-xl border border-amber-300 bg-amber-50/80 px-4 py-3">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-800 block">Repair Completed</span>
+            <div id="opKpiRepairCompleted" class="text-2xl font-black text-slate-900 font-outfit mt-1 tabular-nums">0</div>
+            <div id="opKpiCompletedSub" class="text-[11px] text-slate-500 mt-0.5">0% of DA~VD calls</div>
+          </div>
+        </div>
+
+        <!-- Matrix Output Area -->
+        <div id="opStatusSummaryTableArea" class="overflow-x-auto border border-slate-300 rounded-xl shadow-inner bg-white p-2">
+          <!-- Rendered dynamically via renderOpMgmtLiteSummary() -->
+        </div>
+
+        <!-- Optional Note on Non-DA~VD / Non-IH-IIDM-SR Calls -->
+        <div id="opStatusSummaryNote" class="hidden text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2"></div>
+      </section>
+
+
       <!-- Optional link to Standalone Live Dashboard -->
       <div class="p-4 bg-slate-100/70 border border-slate-200 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
         <div class="flex items-center gap-2">
@@ -666,12 +753,12 @@
             Process and Validate
           </button>
 
-          <!-- Add SVC Button (adds row and closes modal) -->
+          <!-- Add / Update SVC Button (adds or updates row and closes modal) -->
           <button id="modalBtnAddSvc" class="w-full sm:w-auto px-6 py-2.5 bg-[#0f2e59] hover:bg-[#184685] text-white rounded-xl text-xs font-black transition active:scale-95 shadow-md flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
             </svg>
-            ADD SVC
+            <span id="modalBtnAddSvcText">ADD SVC</span>
           </button>
         </div>
       </div>
@@ -870,6 +957,75 @@
   </div>
 
   <!-- ═════════════════════════════════════════════════════════════════════════ -->
+  <!-- MODAL 5: PASTE MANAGEMENT LITE DATA (OPEN PENDING STATUS SUMMARY)        -->
+  <!-- ═════════════════════════════════════════════════════════════════════════ -->
+  <div id="opPasteMgmtLiteModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm hidden" role="dialog" aria-modal="true" aria-labelledby="opPasteModalTitle">
+    <div class="bg-white rounded-2xl border border-slate-300 shadow-2xl w-full max-w-3xl overflow-hidden modal-animate flex flex-col max-h-[92vh]">
+      <!-- Header -->
+      <div class="px-5 py-4 bg-gradient-to-r from-[#0f2e59] to-[#184685] text-white flex items-center justify-between">
+        <div>
+          <div class="flex items-center gap-2">
+            <h3 id="opPasteModalTitle" class="text-sm sm:text-base font-bold font-outfit">Paste Management Lite Data</h3>
+            <span class="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-sky-400/20 text-sky-100 border border-sky-300/30">Open Pending</span>
+          </div>
+          <p class="text-[11px] text-sky-100/80 mt-0.5">Copy rows directly from GSPN Management Lite, select the branch, and paste below to view KPI &amp; Total DA~VD Summary.</p>
+        </div>
+        <button id="btnCloseOpPasteModal" type="button" class="text-white/75 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition" title="Close dialog">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Body -->
+      <div class="p-5 space-y-4 overflow-y-auto flex-1">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <div>
+            <label for="opPasteBranchSelect" class="block text-[11px] font-black text-[#0f2e59] uppercase tracking-wider mb-1">Select Branch</label>
+            <select id="opPasteBranchSelect" class="w-full bg-white border border-slate-300 text-slate-800 text-xs font-bold rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+              <option value="Ghaziabad">Ghaziabad (4915414)</option>
+              <option value="Ahmedabad">Ahmedabad (4917449)</option>
+              <option value="Surat">Surat (4936933)</option>
+              <option value="Gandhinagar">Gandhinagar (6451772)</option>
+              <option value="Cochin">Cochin (6458704)</option>
+              <option value="Lucknow">Lucknow (8200354)</option>
+              <option value="Gurgaon" selected>Gurgaon (9225951)</option>
+              <option value="Lucknow-HHP">Lucknow-HHP (3871175)</option>
+              <option value="Moradabad-HHP">Moradabad-HHP (4776004)</option>
+              <option value="Custom">Custom / Other...</option>
+            </select>
+            <input type="text" id="opPasteCustomBranchInput" placeholder="Enter custom branch name..." class="hidden mt-2 w-full bg-white border border-blue-400 text-slate-800 text-xs font-bold rounded-lg px-2.5 py-1.5 focus:outline-none">
+          </div>
+          <div>
+            <label for="opPasteSvcCodeInput" class="block text-[11px] font-black text-[#0f2e59] uppercase tracking-wider mb-1">SVC Code</label>
+            <input type="text" id="opPasteSvcCodeInput" value="9225951" class="w-full bg-white border border-slate-300 text-slate-800 text-xs font-mono font-bold rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="opPasteTextarea" class="text-xs font-bold text-slate-700">Paste Copied Management Lite Data</label>
+            <div class="flex items-center gap-3">
+              <button id="btnOpPasteLoadExisting" type="button" class="hidden text-xs font-bold text-blue-700 hover:underline">Load Existing Pasted Data</button>
+              <button id="btnOpPasteClear" type="button" class="text-xs font-semibold text-rose-600 hover:underline">Clear Box</button>
+            </div>
+          </div>
+          <textarea id="opPasteTextarea" rows="10" class="w-full p-3 border border-slate-300 rounded-xl font-mono text-[11px] text-slate-800 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition resize-y" placeholder="Paste raw 2-row Management Lite text here (e.g.&#10;No&#9;Service Order No.&#9;ASC Job No&#9;Created&#9;Assigned&#9;Assigned Time&#9;Model&#9;Serial&#9;Wty Status&#9;...&#10;Customer Name&#9;City&#9;App Date&#9;App Time&#9;Service Type&#9;Status&#9;Reason&#9;B2B&#9;Risk Reason&#10;1&#9; 4447702138  Edit&#9;4447702138&#9;16.12.2026&#9;16.12.2026&#9;12:38:00&#9;RH58K6417SL/TL&#9;...&#10;JOGINDER KAUR .&#9;FARIDABAD&#9;17.12.2026&#9;12:00:00&#9;IN-HOME&#9;Engineer Assigned&#9;Repair in progress)"></textarea>
+        </div>
+
+        <div id="opPasteFeedback" class="hidden p-3 rounded-xl border text-xs flex items-center justify-between"></div>
+      </div>
+
+      <!-- Footer -->
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+        <span class="text-[11px] text-slate-500">Updates the selected branch inside Open Pending batch &amp; Status Summary.</span>
+        <div class="flex items-center gap-2">
+          <button id="btnCancelOpPasteModal" type="button" class="px-4 py-2 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 rounded-xl text-xs font-bold transition">Cancel</button>
+          <button id="btnOpPasteProcess" type="button" class="px-5 py-2 bg-[#0f2e59] hover:bg-[#184685] text-white rounded-xl text-xs font-black shadow-md transition active:scale-95">Process &amp; Load Summary</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═════════════════════════════════════════════════════════════════════════ -->
   <!-- JAVASCRIPT LOGIC ENGINE                                                  -->
   <!-- ═════════════════════════════════════════════════════════════════════════ -->
   <script>
@@ -952,6 +1108,7 @@
         svcList: [] // Separate array for Open Pending
       },
       modalTargetTab: 'rcGd',
+      editingSvcTarget: null, // { tabKey, index } when editing an existing SVC row
       stagedValidation: null, // Temporary store for dialog validation
       activePreviewRecords: []
     };
@@ -1672,6 +1829,10 @@ Amit Verma\tDelhi\t16-05-2026\t11:00:00\tIN-HOME\tEngineer Assigned\tCustomer Re
 
         if (!container || !countBadge) return;
         countBadge.textContent = `${list.length} ${list.length === 1 ? 'Branch' : 'Branches'} Added`;
+        if (isOp && typeof syncOpStatusBranchDropdown === 'function') {
+          syncOpStatusBranchDropdown();
+          renderOpMgmtLiteSummary();
+        }
 
         if (list.length === 0) {
           container.innerHTML = `
@@ -1716,13 +1877,21 @@ Amit Verma\tDelhi\t16-05-2026\t11:00:00\tIN-HOME\tEngineer Assigned\tCustomer Re
                   </div>
                 </div>
 
-                <!-- PREVIEW RAW Button in Row -->
-                <button onclick="previewSvcRaw('${normKey}', ${index})" class="px-4 py-1.5 border border-slate-300 hover:bg-white text-slate-700 hover:text-blue-700 rounded-lg text-xs font-black tracking-wider uppercase transition shadow-sm bg-white/80 flex items-center justify-center gap-1.5">
-                  <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                  </svg>
-                  PREVIEW RAW
-                </button>
+                <!-- EDIT DATA & PREVIEW RAW Buttons in Row -->
+                <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+                  <button onclick="editSvcRaw('${normKey}', ${index})" class="px-3.5 py-1.5 border border-blue-300 bg-blue-50/90 hover:bg-blue-100 text-blue-800 rounded-lg text-xs font-black tracking-wider uppercase transition shadow-sm flex items-center justify-center gap-1.5" title="Edit pasted data for ${svc.name}">
+                    <svg class="w-3.5 h-3.5 text-blue-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                    </svg>
+                    EDIT
+                  </button>
+                  <button onclick="previewSvcRaw('${normKey}', ${index})" class="px-4 py-1.5 border border-slate-300 hover:bg-white text-slate-700 hover:text-blue-700 rounded-lg text-xs font-black tracking-wider uppercase transition shadow-sm bg-white/80 flex items-center justify-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                    </svg>
+                    PREVIEW RAW
+                  </button>
+                </div>
               </div>
 
               <!-- DELETE Button (Round circular button matching Mockup 2) -->
@@ -1737,6 +1906,15 @@ Amit Verma\tDelhi\t16-05-2026\t11:00:00\tIN-HOME\tEngineer Assigned\tCustomer Re
 
         container.innerHTML = html;
       });
+    }
+
+    function renderActiveTabView(targetTabKey = null) {
+      const normKey = normalizeTabKey(targetTabKey || pageState.activeTab);
+      renderSvcRows(normKey);
+      const sec = document.getElementById(normKey === 'openPending' ? 'opReportOutputSection' : 'reportOutputSection');
+      if (sec && !sec.classList.contains('hidden')) {
+        generateReport(normKey);
+      }
     }
 
     // --- CONFIRMATION DIALOG LOGIC & HANDLERS ---
@@ -1907,9 +2085,133 @@ Amit Verma\tDelhi\t16-05-2026\t11:00:00\tIN-HOME\tEngineer Assigned\tCustomer Re
       openRawModal(svc.records, `${svc.name} (${svc.code}) — ${normKey === 'openPending' ? 'Open Pending ' : ''}Raw Records`);
     }
 
+    function serializeRecordsToMgmtLiteText(records) {
+      if (!Array.isArray(records) || records.length === 0) return '';
+      const header1 = ['No', 'Service Order No.', 'ASC Job No', 'Created', 'Assigned', 'Assigned Time', 'Model', 'Serial', 'Wty Status', 'VOC', 'REDO', 'Risk Sensing', 'RED', 'High Priority'].join('\t');
+      const header2 = ['Customer Name', 'City', 'App Date', 'App Time', 'Service Type', 'Status', 'Reason', 'B2B', 'Risk Reason'].join('\t');
+      const lines = [header1, header2];
+      records.forEach((r, idx) => {
+        const r1 = [
+          idx + 1,
+          r.serviceOrderNo || '',
+          r.ascJobNo || r.serviceOrderNo || '',
+          r.created || '',
+          r.assigned || r.created || '',
+          r.assignedTime || '',
+          r.model || '',
+          r.serial || '',
+          r.wtyStatus || 'In Warranty',
+          r.voc || '',
+          r.redo || 'N',
+          r.riskSensing || '',
+          r.red || 'N',
+          r.highPriority || ''
+        ].join('\t');
+        const r2 = [
+          r.customerName || '',
+          r.city || '',
+          r.appDate || '',
+          r.appTime || '',
+          r.serviceType || 'IN-HOME',
+          r.status || '',
+          r.reason || '',
+          r.b2b || '',
+          r.riskReason || ''
+        ].join('\t');
+        lines.push(r1, r2);
+      });
+      return lines.join('\n');
+    }
+
+    function applyBranchNameToAddModal(branchName, svcCode) {
+      const modalSvcNameSelect = document.getElementById('modalSvcNameSelect');
+      const modalCustomSvcNameInput = document.getElementById('modalCustomSvcNameInput');
+      const modalSvcCodeInput = document.getElementById('modalSvcCodeInput');
+      const cleanName = String(branchName || '').trim();
+
+      if (modalSvcNameSelect) {
+        const options = Array.from(modalSvcNameSelect.options || []);
+        const matched = options.find(o => o.value !== 'Custom' && o.value.trim().toUpperCase() === cleanName.toUpperCase());
+        if (matched) {
+          modalSvcNameSelect.value = matched.value;
+          if (modalCustomSvcNameInput) {
+            modalCustomSvcNameInput.classList.add('hidden');
+            modalCustomSvcNameInput.value = '';
+          }
+        } else {
+          modalSvcNameSelect.value = 'Custom';
+          if (modalCustomSvcNameInput) {
+            modalCustomSvcNameInput.classList.remove('hidden');
+            modalCustomSvcNameInput.value = cleanName;
+          }
+        }
+      }
+      if (modalSvcCodeInput) {
+        modalSvcCodeInput.value = svcCode || getBranchSvcCode(cleanName);
+      }
+    }
+
+    function editSvcRaw(tabKey, index) {
+      const normKey = normalizeTabKey(tabKey);
+      const activeTabState = getTabState(normKey);
+      const svc = (activeTabState.svcList && activeTabState.svcList[index]) ? activeTabState.svcList[index] : null;
+      if (!svc) return;
+
+      pageState.modalTargetTab = normKey;
+      pageState.editingSvcTarget = { tabKey: normKey, index };
+
+      const modalTabBadge = document.getElementById('modalTabBadge');
+      if (modalTabBadge) {
+        if (normKey === 'openPending') {
+          modalTabBadge.textContent = 'OPEN PENDING · EDIT';
+          modalTabBadge.className = 'text-[11px] font-black uppercase px-2.5 py-1 rounded-full bg-emerald-700 text-white tracking-wider';
+        } else {
+          modalTabBadge.textContent = 'RC-GD · EDIT';
+          modalTabBadge.className = 'text-[11px] font-black uppercase px-2.5 py-1 rounded-full bg-[#0f2e59] text-white tracking-wider';
+        }
+      }
+
+      applyBranchNameToAddModal(svc.name, svc.code);
+
+      const rawTextToLoad = (!svc.isUniversalImport && svc.rawInput && !String(svc.rawInput).startsWith('Imported via Universal Data Dialog'))
+        ? svc.rawInput
+        : serializeRecordsToMgmtLiteText(svc.records);
+
+      const modalDataInput = document.getElementById('modalDataInput');
+      const modalValidationFeedback = document.getElementById('modalValidationFeedback');
+      const modalFeedbackIcon = document.getElementById('modalFeedbackIcon');
+      const modalFeedbackText = document.getElementById('modalFeedbackText');
+      const modalFeedbackStats = document.getElementById('modalFeedbackStats');
+      const modalBtnAddSvc = document.getElementById('modalBtnAddSvc');
+      const modalBtnAddSvcText = document.getElementById('modalBtnAddSvcText');
+      const addSvcModal = document.getElementById('addSvcModal');
+
+      if (modalDataInput) modalDataInput.value = rawTextToLoad;
+      pageState.stagedValidation = null;
+
+      if (modalValidationFeedback && modalFeedbackIcon && modalFeedbackText && modalFeedbackStats) {
+        const recList = svc.records || [];
+        const freshCalls = recList.filter(r => r.aging <= 2).length;
+        const d7Calls = recList.filter(r => r.aging > 7).length;
+        modalValidationFeedback.className = 'p-3 rounded-xl border text-xs flex items-center justify-between bg-blue-50 text-blue-800 border-blue-200';
+        modalFeedbackIcon.className = 'w-5 h-5 rounded-full bg-blue-200 text-blue-900 flex items-center justify-center font-bold text-xs';
+        modalFeedbackIcon.textContent = '✎';
+        modalFeedbackText.textContent = `Editing ${svc.name} (${svc.code}) — modify pasted data above, then click "UPDATE SVC"`;
+        modalFeedbackStats.textContent = `${recList.length} calls | 0-2d: ${freshCalls} | D+7: ${d7Calls}`;
+        modalValidationFeedback.classList.remove('hidden');
+      }
+
+      if (modalBtnAddSvcText) modalBtnAddSvcText.textContent = 'UPDATE SVC';
+      if (modalBtnAddSvc) modalBtnAddSvc.disabled = !rawTextToLoad.trim();
+      if (addSvcModal) addSvcModal.classList.remove('hidden');
+      if (modalDataInput) modalDataInput.focus();
+    }
+    window.editSvcRaw = editSvcRaw;
+
     function openAddModal(targetTab = null) {
       const normalizedTab = normalizeTabKey(targetTab || pageState.activeTab);
       pageState.modalTargetTab = normalizedTab;
+      pageState.editingSvcTarget = null;
       
       const modalTabBadge = document.getElementById('modalTabBadge');
       if (modalTabBadge) {
@@ -1928,6 +2230,7 @@ Amit Verma\tDelhi\t16-05-2026\t11:00:00\tIN-HOME\tEngineer Assigned\tCustomer Re
       const modalDataInput = document.getElementById('modalDataInput');
       const modalValidationFeedback = document.getElementById('modalValidationFeedback');
       const modalBtnAddSvc = document.getElementById('modalBtnAddSvc');
+      const modalBtnAddSvcText = document.getElementById('modalBtnAddSvcText');
       const addSvcModal = document.getElementById('addSvcModal');
 
       if (modalSvcNameSelect) modalSvcNameSelect.value = 'Gurgaon';
@@ -1938,6 +2241,7 @@ Amit Verma\tDelhi\t16-05-2026\t11:00:00\tIN-HOME\tEngineer Assigned\tCustomer Re
       if (modalSvcCodeInput) modalSvcCodeInput.value = getBranchSvcCode('Gurgaon');
       if (modalDataInput) modalDataInput.value = '';
       if (modalValidationFeedback) modalValidationFeedback.classList.add('hidden');
+      if (modalBtnAddSvcText) modalBtnAddSvcText.textContent = 'ADD SVC';
       if (modalBtnAddSvc) modalBtnAddSvc.disabled = true;
       pageState.stagedValidation = null;
       if (addSvcModal) addSvcModal.classList.remove('hidden');
@@ -2408,6 +2712,531 @@ Amit Verma\tDelhi\t16-05-2026\t11:00:00\tIN-HOME\tEngineer Assigned\tCustomer Re
 
     function generateRcGdReport() {
       generateReport('rcGd');
+    }
+
+    // --- 6B. OPEN PENDING MANAGEMENT LITE STATUS SUMMARY (Total DA~VD) ---
+    const OP_MGMT_STATUS_ROWS = [
+      { key: 'Assigned to Service Center', label: 'Assigned to Service Center', bg: '#e9eff7', bold: false, isGroupTotal: false, isGrandTotal: false },
+      { key: 'Acknowledged (ASC)', label: 'Acknowledged (ASC)', bg: '#e9eff7', bold: false, isGroupTotal: false, isGrandTotal: false },
+      { key: 'Engineer Assigned', label: 'Engineer Assigned', bg: '#e9eff7', bold: false, isGroupTotal: false, isGrandTotal: false },
+      { key: 'Total - Pending', label: 'Total - Pending', bg: '#fce4d6', bold: true, isGroupTotal: true, isGrandTotal: false },
+      { key: 'Part Pending', label: 'Part Pending', bg: '#fce4d6', bold: false, isGroupTotal: false, isGrandTotal: false, isPendingSub: true },
+      { key: 'Part Receive', label: 'Part Receive', bg: '#fce4d6', bold: false, isGroupTotal: false, isGrandTotal: false, isPendingSub: true },
+      { key: 'WAITING FOR FOC/DISCOUNT APPROVAL', label: 'WAITING FOR FOC/DISCOUNT APPROVAL', bg: '#c6efce', bold: false, isGroupTotal: false, isGrandTotal: false, isPendingSub: true },
+      { key: 'Confirmation for SO cancellation', label: 'Confirmation for SO cancellation', bg: '#c6efce', bold: false, isGroupTotal: false, isGrandTotal: false, isPendingSub: true },
+      { key: 'Confirmation from VOC team.', label: 'Confirmation from VOC team.', bg: '#c6efce', bold: false, isGroupTotal: false, isGrandTotal: false, isPendingSub: true },
+      { key: 'Others', label: 'Others', bg: '#c6efce', bold: false, isGroupTotal: false, isGrandTotal: false, isPendingSub: true },
+      { key: 'Repair Completed', label: 'Repair Completed', bg: '#ffc000', bold: true, isGroupTotal: false, isGrandTotal: false },
+      { key: 'Total', label: 'Total', bg: '#ffc000', bold: true, isGroupTotal: false, isGrandTotal: true }
+    ];
+
+    const OP_MGMT_PRODS = [
+      { key: 'REF', groupLabel: '(A) CALLS', headerBg: '#ddebf7' },
+      { key: 'WM',  groupLabel: '(B) CALLS', headerBg: '#fce4d6' },
+      { key: 'AV',  groupLabel: '(C) CALLS', headerBg: '#d9d9d9' },
+      { key: 'AC',  groupLabel: '(D) CALLS', headerBg: '#e2efda' }
+    ];
+
+    function classifyMgmtLiteStatusRow(record) {
+      const status = String((record && record.status) || '').replace(/\s+/g, ' ').trim();
+      const reason = String((record && record.reason) || '').replace(/\s+/g, ' ').trim();
+      const sLower = status.toLowerCase();
+      const rLower = reason.toLowerCase();
+
+      // 1. Repair Completed
+      if (sLower.includes('repair completed') || sLower.includes('goods delivered') || (sLower.includes('completed') && !sLower.includes('pending'))) {
+        return 'Repair Completed';
+      }
+
+      // 2. Assigned to Service Center
+      if (sLower.includes('assigned to service center') || sLower.includes('assign to service center')) {
+        return 'Assigned to Service Center';
+      }
+
+      // 3. Acknowledged (ASC)
+      if (sLower.includes('acknowledged')) {
+        return 'Acknowledged (ASC)';
+      }
+
+      // 4. Engineer Assigned (must NOT fall into Part Receive when reason is "Repair in progress")
+      if (sLower.includes('engineer assigned') || sLower.includes('eng assigned') || sLower.includes('service eng')) {
+        return 'Engineer Assigned';
+      }
+
+      // 5. Pending Status & Pending Sub-Reason mapping
+      if (sLower.includes('pending')) {
+        if (rLower.includes('hp065') || rLower.includes('repair in progress after parts receive')) {
+          return 'Part Receive';
+        }
+        if (rLower.includes('hp040') || rLower.includes('parts back ordered')) {
+          return 'Part Pending';
+        }
+        if (rLower.includes('hpz67') || rLower.includes('waiting for foc') || rLower.includes('discount approval')) {
+          return 'WAITING FOR FOC/DISCOUNT APPROVAL';
+        }
+        if (rLower.includes('hpz72') || rLower.includes('confirmation for so cancellation') || rLower.includes('so cancellation')) {
+          return 'Confirmation for SO cancellation';
+        }
+        if (rLower.includes('hpz73') || rLower.includes('confirmation from voc team')) {
+          return 'Confirmation from VOC team.';
+        }
+        return 'Others';
+      }
+
+      // Explicit HP sub-reason code safety fallback if Status cell was omitted
+      if (!sLower && rLower) {
+        if (rLower.includes('hp065') || rLower.includes('repair in progress after parts receive')) return 'Part Receive';
+        if (rLower.includes('hp040') || rLower.includes('parts back ordered')) return 'Part Pending';
+        if (rLower.includes('hpz67') || rLower.includes('waiting for foc') || rLower.includes('discount approval')) return 'WAITING FOR FOC/DISCOUNT APPROVAL';
+        if (rLower.includes('hpz72') || rLower.includes('confirmation for so cancellation')) return 'Confirmation for SO cancellation';
+        if (rLower.includes('hpz73') || rLower.includes('confirmation from voc team')) return 'Confirmation from VOC team.';
+      }
+
+      return null;
+    }
+
+    function mapMgmtLiteServiceCol(serviceType) {
+      const upper = String(serviceType || '').toUpperCase().trim();
+      if (upper === 'IH' || upper === 'IN-HOME' || upper === 'IN HOME' || upper.includes('IN-HOME') || upper.includes('IN HOME')) {
+        return 'IH';
+      }
+      if (
+        upper === 'II' || upper === 'DM' || upper === 'IIDM' || upper === 'II & DM' ||
+        upper.includes('INSTALLATION') || upper.includes('DEMONSTRATION')
+      ) {
+        return 'IIDM';
+      }
+      if (upper === 'SR' || upper === 'STOCK REPAIR' || upper.includes('STOCK REPAIR')) {
+        return 'SR';
+      }
+      return null;
+    }
+
+    function createEmptyProdRowBucket() {
+      return {
+        REF: { calls: 0, IH: 0, IIDM: 0, SR: 0 },
+        WM:  { calls: 0, IH: 0, IIDM: 0, SR: 0 },
+        AV:  { calls: 0, IH: 0, IIDM: 0, SR: 0 },
+        AC:  { calls: 0, IH: 0, IIDM: 0, SR: 0 },
+        total: 0
+      };
+    }
+
+    function buildOpMgmtLiteStatusSummaryData(records) {
+      const matrix = {};
+      OP_MGMT_STATUS_ROWS.forEach(r => {
+        matrix[r.key] = createEmptyProdRowBucket();
+      });
+
+      let includedCount = 0;
+      let excludedNonDavdCount = 0;
+      let excludedOtherServiceTypeCount = 0;
+      let excludedOtherStatusCount = 0;
+
+      (records || []).forEach(rec => {
+        const prod = String((rec && rec.product) || getSamsungCategory((rec && rec.model) || '')).toUpperCase().trim();
+        if (!['REF', 'WM', 'AV', 'AC'].includes(prod)) {
+          excludedNonDavdCount++;
+          return;
+        }
+        const svcCol = mapMgmtLiteServiceCol(rec && rec.serviceType);
+        if (!svcCol) {
+          excludedOtherServiceTypeCount++;
+          return;
+        }
+        const statusRowKey = classifyMgmtLiteStatusRow(rec);
+        if (!statusRowKey || !matrix[statusRowKey]) {
+          excludedOtherStatusCount++;
+          return;
+        }
+
+        matrix[statusRowKey][prod][svcCol] += 1;
+        matrix[statusRowKey][prod].calls += 1;
+        matrix[statusRowKey].total += 1;
+        includedCount += 1;
+      });
+
+      // Compute "Total - Pending" as exact sum of the 6 pending sub-rows
+      const pendingSubKeys = OP_MGMT_STATUS_ROWS.filter(r => r.isPendingSub).map(r => r.key);
+      const totalPendingBucket = matrix['Total - Pending'];
+      OP_MGMT_PRODS.forEach(p => {
+        ['IH', 'IIDM', 'SR', 'calls'].forEach(col => {
+          totalPendingBucket[p.key][col] = pendingSubKeys.reduce((acc, k) => acc + matrix[k][p.key][col], 0);
+        });
+      });
+      totalPendingBucket.total = OP_MGMT_PRODS.reduce((acc, p) => acc + totalPendingBucket[p.key].calls, 0);
+
+      // Compute "Total" as exact sum of ASC + Ack + Eng + Total-Pending + Repair Completed
+      const topLevelKeys = ['Assigned to Service Center', 'Acknowledged (ASC)', 'Engineer Assigned', 'Total - Pending', 'Repair Completed'];
+      const grandTotalBucket = matrix['Total'];
+      OP_MGMT_PRODS.forEach(p => {
+        ['IH', 'IIDM', 'SR', 'calls'].forEach(col => {
+          grandTotalBucket[p.key][col] = topLevelKeys.reduce((acc, k) => acc + matrix[k][p.key][col], 0);
+        });
+      });
+      grandTotalBucket.total = OP_MGMT_PRODS.reduce((acc, p) => acc + grandTotalBucket[p.key].calls, 0);
+
+      return {
+        matrix,
+        includedCount,
+        rawCount: (records || []).length,
+        excludedNonDavdCount,
+        excludedOtherServiceTypeCount,
+        excludedOtherStatusCount
+      };
+    }
+
+    function generateOpMgmtLiteStatusTableHtml(summaryData) {
+      const m = summaryData.matrix;
+      const borderStyle = 'border: 1px solid #000000; padding: 5px 8px; font-family: Calibri, Arial, sans-serif; font-size: 12px; color: #000000;';
+
+      let html = `<table style="border-collapse: collapse; width: 100%; min-width: 980px; font-family: Calibri, Arial, sans-serif; font-size: 12px; color: #000000;">`;
+
+      // Super Header Row (Total DA~VD | REF | WM | AV | AC)
+      html += `<thead><tr>`;
+      html += `<th colspan="2" style="${borderStyle} background-color: #5b9bd5; font-weight: 700; text-align: center;">Total DA~VD</th>`;
+      OP_MGMT_PRODS.forEach(p => {
+        html += `<th colspan="4" style="${borderStyle} background-color: ${p.headerBg}; font-weight: 600; text-align: center;">${p.key}</th>`;
+      });
+      html += `</tr>`;
+
+      // Sub-Header Row (#ffe699)
+      html += `<tr>`;
+      html += `<th style="${borderStyle} background-color: #ffe699; font-weight: 700; text-align: center; min-width: 230px;">STATUS</th>`;
+      html += `<th style="${borderStyle} background-color: #ffe699; font-weight: 700; text-align: center;">A+B+C+D</th>`;
+      OP_MGMT_PRODS.forEach(p => {
+        html += `<th style="${borderStyle} background-color: #ffe699; font-weight: 700; text-align: center;">${p.groupLabel}</th>`;
+        html += `<th style="${borderStyle} background-color: #ffe699; font-weight: 700; text-align: center;">IH</th>`;
+        html += `<th style="${borderStyle} background-color: #ffe699; font-weight: 700; text-align: center;">IIDM</th>`;
+        html += `<th style="${borderStyle} background-color: #ffe699; font-weight: 700; text-align: center;">SR</th>`;
+      });
+      html += `</tr></thead><tbody>`;
+
+      OP_MGMT_STATUS_ROWS.forEach(rowDef => {
+        const rowBucket = m[rowDef.key];
+        const fw = rowDef.bold ? '700' : '400';
+        const rowStyle = `${borderStyle} background-color: ${rowDef.bg}; font-weight: ${fw};`;
+
+        html += `<tr>`;
+        html += `<td style="${rowStyle} text-align: center; white-space: nowrap;">${rowDef.label}</td>`;
+        html += `<td style="${rowStyle} text-align: center; font-variant-numeric: tabular-nums;">${rowBucket.total}</td>`;
+
+        OP_MGMT_PRODS.forEach(p => {
+          const pb = rowBucket[p.key];
+          html += `<td style="${rowStyle} text-align: center; font-variant-numeric: tabular-nums;">${pb.calls}</td>`;
+          html += `<td style="${rowStyle} text-align: center; font-variant-numeric: tabular-nums;">${pb.IH}</td>`;
+          html += `<td style="${rowStyle} text-align: center; font-variant-numeric: tabular-nums;">${pb.IIDM}</td>`;
+          html += `<td style="${rowStyle} text-align: center; font-variant-numeric: tabular-nums;">${pb.SR}</td>`;
+        });
+        html += `</tr>`;
+      });
+
+      html += `</tbody></table>`;
+      return html;
+    }
+
+    function getFilteredOpMgmtLiteRecords() {
+      const opState = getTabState('openPending');
+      const selectEl = document.getElementById('opStatusBranchSelect');
+      const selectedBranch = selectEl ? selectEl.value : 'ALL';
+      const records = [];
+      let branchLabel = 'All Branches (Combined)';
+
+      (opState.svcList || []).forEach(svc => {
+        if (selectedBranch === 'ALL' || svc.name === selectedBranch) {
+          if (svc.records && svc.records.length > 0) {
+            records.push(...svc.records);
+          }
+          if (selectedBranch !== 'ALL' && svc.name === selectedBranch) {
+            branchLabel = `${svc.name} (${svc.code})`;
+          }
+        }
+      });
+
+      return { records, selectedBranch, branchLabel };
+    }
+
+    function syncOpStatusBranchDropdown(preferredBranch = null) {
+      const selectEl = document.getElementById('opStatusBranchSelect');
+      if (!selectEl) return;
+      const prevVal = preferredBranch || selectEl.value || 'ALL';
+      const opList = (getTabState('openPending').svcList || []);
+
+      const seenNames = new Set();
+      let optsHtml = `<option value="ALL">All Branches (Combined${opList.length ? ' · ' + opList.length : ''})</option>`;
+      opList.forEach(svc => {
+        const bName = String(svc.name || '').trim();
+        if (!bName || seenNames.has(bName)) return;
+        seenNames.add(bName);
+        const count = svc.records ? svc.records.length : 0;
+        optsHtml += `<option value="${bName.replace(/"/g, '&quot;')}">${bName} (${svc.code || ''}) — ${count} calls</option>`;
+      });
+
+      selectEl.innerHTML = optsHtml;
+      if (prevVal !== 'ALL' && seenNames.has(prevVal)) {
+        selectEl.value = prevVal;
+      } else {
+        selectEl.value = 'ALL';
+      }
+    }
+
+    function renderOpMgmtLiteSummary() {
+      const areaEl = document.getElementById('opStatusSummaryTableArea');
+      if (!areaEl) return;
+
+      const { records, selectedBranch, branchLabel } = getFilteredOpMgmtLiteRecords();
+      const summaryData = buildOpMgmtLiteStatusSummaryData(records);
+      const m = summaryData.matrix;
+
+      // Update KPI Cards
+      const tagEl = document.getElementById('opKpiBranchTag');
+      const totalEl = document.getElementById('opKpiTotalCalls');
+      const totalSubEl = document.getElementById('opKpiTotalSub');
+      const engAscEl = document.getElementById('opKpiEngAsc');
+      const engAscSubEl = document.getElementById('opKpiEngAscSub');
+      const pendingEl = document.getElementById('opKpiTotalPending');
+      const pendingSubEl = document.getElementById('opKpiPendingSub');
+      const completedEl = document.getElementById('opKpiRepairCompleted');
+      const completedSubEl = document.getElementById('opKpiCompletedSub');
+
+      const totalDavd = m['Total'].total;
+      const ascAckEng = m['Assigned to Service Center'].total + m['Acknowledged (ASC)'].total + m['Engineer Assigned'].total;
+      const totalPending = m['Total - Pending'].total;
+      const partPending = m['Part Pending'].total;
+      const partReceive = m['Part Receive'].total;
+      const repairCompleted = m['Repair Completed'].total;
+      const completedPct = totalDavd > 0 ? Math.round((repairCompleted / totalDavd) * 100) : 0;
+
+      if (tagEl) tagEl.textContent = selectedBranch === 'ALL' ? 'ALL' : selectedBranch.toUpperCase();
+      if (totalEl) totalEl.textContent = totalDavd.toLocaleString('en-IN');
+      if (totalSubEl) totalSubEl.textContent = `REF: ${m['Total'].REF.calls} · WM: ${m['Total'].WM.calls} · AV: ${m['Total'].AV.calls} · AC: ${m['Total'].AC.calls}`;
+      if (engAscEl) engAscEl.textContent = ascAckEng.toLocaleString('en-IN');
+      if (engAscSubEl) engAscSubEl.textContent = `ASC: ${m['Assigned to Service Center'].total} · Ack: ${m['Acknowledged (ASC)'].total} · Eng: ${m['Engineer Assigned'].total}`;
+      if (pendingEl) pendingEl.textContent = totalPending.toLocaleString('en-IN');
+      if (pendingSubEl) pendingSubEl.textContent = `Part Pending: ${partPending} · Part Receive: ${partReceive}`;
+      if (completedEl) completedEl.textContent = repairCompleted.toLocaleString('en-IN');
+      if (completedSubEl) completedSubEl.textContent = `${completedPct}% of DA~VD calls (${branchLabel})`;
+
+      // Render 18-column Matrix HTML
+      areaEl.innerHTML = generateOpMgmtLiteStatusTableHtml(summaryData);
+
+      // Update Info Note if any calls were outside DA~VD or IH/IIDM/SR
+      const noteEl = document.getElementById('opStatusSummaryNote');
+      if (noteEl) {
+        const extraParts = [];
+        if (summaryData.excludedNonDavdCount > 0) extraParts.push(`${summaryData.excludedNonDavdCount} non-DA~VD product call(s) (e.g. MW/DW/AUD/IT/HHP)`);
+        if (summaryData.excludedOtherServiceTypeCount > 0) extraParts.push(`${summaryData.excludedOtherServiceTypeCount} other service type call(s) (e.g. CI/PU/CC/RH)`);
+        if (summaryData.excludedOtherStatusCount > 0) extraParts.push(`${summaryData.excludedOtherStatusCount} call(s) with unrecognized status`);
+
+        if (summaryData.rawCount === 0) {
+          noteEl.classList.remove('hidden');
+          noteEl.textContent = 'No Open Pending calls loaded yet. Click "Paste Data (Management Lite)" above or add branches via "ADD SVC" to populate this Status Summary.';
+        } else if (extraParts.length > 0) {
+          noteEl.classList.remove('hidden');
+          noteEl.textContent = `Showing ${summaryData.includedCount} DA~VD calls (REF, WM, AV, AC across IH, IIDM, SR) out of ${summaryData.rawCount} loaded call(s). Excluded from DA~VD grid: ${extraParts.join(', ')}.`;
+        } else {
+          noteEl.classList.add('hidden');
+          noteEl.textContent = '';
+        }
+      }
+    }
+
+    async function copyOpStatusSummaryForMail() {
+      const { records, branchLabel } = getFilteredOpMgmtLiteRecords();
+      if (records.length === 0) {
+        showToast('Load or paste Open Pending Management Lite data first before copying.', 'error');
+        return;
+      }
+      const summaryData = buildOpMgmtLiteStatusSummaryData(records);
+      const tableHtml = generateOpMgmtLiteStatusTableHtml(summaryData);
+      const html = `
+        <div style="font-family: Calibri, Arial, sans-serif; font-size: 12px; color: #000000;">
+          <div style="font-weight: 700; margin-bottom: 6px;">Open Pending Status Summary (Management Lite) — ${branchLabel}</div>
+          ${tableHtml}
+        </div>
+      `;
+      try {
+        if (navigator.clipboard && window.ClipboardItem) {
+          const blobHtml = new Blob([html], { type: 'text/html' });
+          const blobText = new Blob([html.replace(/<[^>]+>/g, ' ')], { type: 'text/plain' });
+          await navigator.clipboard.write([
+            new ClipboardItem({ 'text/html': blobHtml, 'text/plain': blobText })
+          ]);
+        } else {
+          const tempEl = document.createElement('div');
+          tempEl.style.position = 'fixed';
+          tempEl.style.left = '-9999px';
+          tempEl.innerHTML = html;
+          document.body.appendChild(tempEl);
+          const range = document.createRange();
+          range.selectNodeContents(tempEl);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+          document.execCommand('copy');
+          tempEl.remove();
+        }
+        showToast(`Status Summary (${branchLabel}) copied to clipboard for Email!`);
+      } catch (err) {
+        console.error('Copy Status Summary failed:', err);
+        showToast('Failed to copy Status Summary.', 'error');
+      }
+    }
+
+    async function exportOpStatusSummaryExcel() {
+      const { records, selectedBranch, branchLabel } = getFilteredOpMgmtLiteRecords();
+      if (records.length === 0) {
+        showToast('Load or paste Open Pending Management Lite data before exporting Excel.', 'error');
+        return;
+      }
+
+      const opState = getTabState('openPending');
+      const summaryData = buildOpMgmtLiteStatusSummaryData(records);
+      const m = summaryData.matrix;
+
+      if (typeof ExcelJS === 'undefined') {
+        const wb = XLSX.utils.book_new();
+        const temp = document.createElement('div');
+        temp.innerHTML = generateOpMgmtLiteStatusTableHtml(summaryData);
+        const ws = XLSX.utils.table_to_sheet(temp.querySelector('table'));
+        XLSX.utils.book_append_sheet(wb, ws, 'Total DA~VD');
+        XLSX.writeFile(wb, `Open_Pending_Status_Summary_${selectedBranch}_${opState.cutoffDate}.xlsx`);
+        showToast('Exported Status Summary Excel!');
+        return;
+      }
+
+      const wb = new ExcelJS.Workbook();
+      wb.creator = 'GSPN Report Maker';
+      wb.created = new Date();
+
+      const ws = wb.addWorksheet('Total DA~VD', {
+        properties: { tabColor: { argb: 'FF5B9BD5' } },
+        views: [{ showGridLines: true }]
+      });
+
+      const widths = [34, 12, 11, 8, 8, 8, 11, 8, 8, 8, 11, 8, 8, 8, 11, 8, 8, 8];
+      ws.columns = widths.map(w => ({ width: w }));
+
+      const blackBorder = {
+        top: { style: 'thin', color: { argb: 'FF000000' } },
+        bottom: { style: 'thin', color: { argb: 'FF000000' } },
+        left: { style: 'thin', color: { argb: 'FF000000' } },
+        right: { style: 'thin', color: { argb: 'FF000000' } }
+      };
+
+      const styleCell = (cell, value, fillHex, bold = false) => {
+        cell.value = value;
+        if (fillHex) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: hexToArgb(fillHex) } };
+        }
+        cell.font = { name: 'Calibri', size: 11, bold: !!bold, color: { argb: 'FF000000' } };
+        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        cell.border = blackBorder;
+      };
+
+      // Row 1: Title / Branch info
+      ws.mergeCells(1, 1, 1, 18);
+      styleCell(ws.getCell(1, 1), `Open Pending Status Summary (Management Lite) — ${branchLabel} · ${formatDateToDot(opState.cutoffDate)}`, '#0f2e59', true);
+      ws.getCell(1, 1).font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+      ws.getRow(1).height = 24;
+
+      // Row 2: Super Header (Total DA~VD | REF | WM | AV | AC)
+      ws.getRow(2).height = 22;
+      ws.mergeCells(2, 1, 2, 2);
+      styleCell(ws.getCell(2, 1), 'Total DA~VD', '#5b9bd5', true);
+      styleCell(ws.getCell(2, 2), null, '#5b9bd5', true);
+
+      OP_MGMT_PRODS.forEach((p, idx) => {
+        const startCol = 3 + idx * 4;
+        ws.mergeCells(2, startCol, 2, startCol + 3);
+        for (let c = startCol; c <= startCol + 3; c++) {
+          styleCell(ws.getCell(2, c), c === startCol ? p.key : null, p.headerBg, false);
+        }
+      });
+
+      // Row 3: Sub-Headers (#ffe699)
+      ws.getRow(3).height = 22;
+      styleCell(ws.getCell(3, 1), 'STATUS', '#ffe699', true);
+      styleCell(ws.getCell(3, 2), 'A+B+C+D', '#ffe699', true);
+      OP_MGMT_PRODS.forEach((p, idx) => {
+        const startCol = 3 + idx * 4;
+        styleCell(ws.getCell(3, startCol), p.groupLabel, '#ffe699', true);
+        styleCell(ws.getCell(3, startCol + 1), 'IH', '#ffe699', true);
+        styleCell(ws.getCell(3, startCol + 2), 'IIDM', '#ffe699', true);
+        styleCell(ws.getCell(3, startCol + 3), 'SR', '#ffe699', true);
+      });
+
+      // Rows 4..15: 12 Status Rows
+      OP_MGMT_STATUS_ROWS.forEach((rowDef, rIdx) => {
+        const excelRowIdx = 4 + rIdx;
+        ws.getRow(excelRowIdx).height = 20;
+        const rowBucket = m[rowDef.key];
+        styleCell(ws.getCell(excelRowIdx, 1), rowDef.label, rowDef.bg, rowDef.bold);
+        styleCell(ws.getCell(excelRowIdx, 2), rowBucket.total, rowDef.bg, rowDef.bold);
+        OP_MGMT_PRODS.forEach((p, idx) => {
+          const startCol = 3 + idx * 4;
+          const pb = rowBucket[p.key];
+          styleCell(ws.getCell(excelRowIdx, startCol), pb.calls, rowDef.bg, rowDef.bold);
+          styleCell(ws.getCell(excelRowIdx, startCol + 1), pb.IH, rowDef.bg, rowDef.bold);
+          styleCell(ws.getCell(excelRowIdx, startCol + 2), pb.IIDM, rowDef.bg, rowDef.bold);
+          styleCell(ws.getCell(excelRowIdx, startCol + 3), pb.SR, rowDef.bg, rowDef.bold);
+        });
+      });
+
+      // Sheet 2: RAW Verification Data
+      const wsRaw = wb.addWorksheet('RAW', {
+        properties: { tabColor: { argb: 'FF0F2E59' } },
+        views: [{ state: 'frozen', ySplit: 1 }]
+      });
+      const rawHeaders = ['Branch', 'SVC Code', 'SO No', 'Created', 'Model', 'Product', 'Service Type', 'Mapped Col', 'Status', 'Reason', 'Status Summary Bucket'];
+      wsRaw.columns = [18, 12, 14, 12, 18, 10, 18, 11, 22, 34, 30].map(w => ({ width: w }));
+      wsRaw.getRow(1).height = 22;
+      rawHeaders.forEach((h, i) => {
+        const cell = wsRaw.getCell(1, i + 1);
+        cell.value = h;
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F2E59' } };
+        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+      });
+
+      records.forEach((rec, idx) => {
+        const r = wsRaw.getRow(idx + 2);
+        const prod = String(rec.product || getSamsungCategory(rec.model || '')).toUpperCase().trim();
+        const col = mapMgmtLiteServiceCol(rec.serviceType) || 'Excluded';
+        const bucket = classifyMgmtLiteStatusRow(rec) || 'Excluded';
+        const vals = [
+          rec.branchName || '',
+          rec.svcCode || '',
+          rec.serviceOrderNo || '',
+          rec.created || '',
+          rec.model || '',
+          prod,
+          rec.serviceType || '',
+          ['REF', 'WM', 'AV', 'AC'].includes(prod) ? col : 'Non-DA~VD',
+          rec.status || '',
+          rec.reason || '',
+          bucket
+        ];
+        vals.forEach((v, cIdx) => {
+          const cell = r.getCell(cIdx + 1);
+          cell.value = v;
+          cell.font = { name: 'Calibri', size: 10, color: { argb: 'FF0F172A' } };
+        });
+      });
+
+      const buffer = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const safeBranch = (selectedBranch || 'ALL').replace(/[^a-zA-Z0-9_-]+/g, '_');
+      const fileName = `Open_Pending_MgmtLite_Status_${safeBranch}_${opState.cutoffDate}.xlsx`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Downloaded ${fileName}!`);
     }
 
     // --- 7. COPY FULL HTML FOR MAIL ---
@@ -3294,7 +4123,14 @@ Amit Verma\tDelhi\t16-05-2026\t11:00:00\tIN-HOME\tEngineer Assigned\tCustomer Re
           pageState.rcGd.cutoffDate = e.target.value;
           const rcState = getTabState('rcGd');
           rcState.svcList.forEach(svc => {
-            svc.records = parseManagementLite(svc.rawInput, svc.name, svc.code, rcState.cutoffDate);
+            if (svc.isUniversalImport) {
+              svc.records.forEach(r => {
+                r.aging = calcAging(r.created || r.assigned, rcState.cutoffDate);
+                r.tatBucket = getTATBucket(r.aging);
+              });
+            } else {
+              svc.records = parseManagementLite(svc.rawInput, svc.name, svc.code, rcState.cutoffDate);
+            }
           });
           const sec = document.getElementById('reportOutputSection');
           if (sec && !sec.classList.contains('hidden')) {
@@ -3310,11 +4146,21 @@ Amit Verma\tDelhi\t16-05-2026\t11:00:00\tIN-HOME\tEngineer Assigned\tCustomer Re
           pageState.openPending.cutoffDate = e.target.value;
           const opState = getTabState('openPending');
           opState.svcList.forEach(svc => {
-            svc.records = parseManagementLite(svc.rawInput, svc.name, svc.code, opState.cutoffDate);
+            if (svc.isUniversalImport) {
+              svc.records.forEach(r => {
+                r.aging = calcAging(r.created || r.assigned, opState.cutoffDate);
+                r.tatBucket = getTATBucket(r.aging);
+              });
+            } else {
+              svc.records = parseManagementLite(svc.rawInput, svc.name, svc.code, opState.cutoffDate);
+            }
           });
           const sec = document.getElementById('opReportOutputSection');
           if (sec && !sec.classList.contains('hidden')) {
             generateReport('openPending');
+          }
+          if (typeof renderOpMgmtLiteSummary === 'function') {
+            renderOpMgmtLiteSummary();
           }
         });
       }
@@ -3426,12 +4272,13 @@ Amit Verma\tDelhi\t16-05-2026\t11:00:00\tIN-HOME\tEngineer Assigned\tCustomer Re
                     id: 'svc_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
                     name: bName,
                     code: sCode,
+                    isUniversalImport: true,
                     rawInput: `Imported via Universal Data Dialog (${meta.format})`,
                     records: grpRecords
                   });
                 });
 
-                renderActiveTabView();
+                renderActiveTabView(activeTab);
                 showToast(`✅ Added ${Object.keys(branchGroups).length} branch(es) with ${records.length} calls via Universal Importer!`);
               }
             });
@@ -3440,6 +4287,7 @@ Amit Verma\tDelhi\t16-05-2026\t11:00:00\tIN-HOME\tEngineer Assigned\tCustomer Re
       }
 
       modalBtnClose.addEventListener('click', () => {
+        pageState.editingSvcTarget = null;
         addSvcModal.classList.add('hidden');
       });
 
@@ -3449,18 +4297,25 @@ Amit Verma\tDelhi\t16-05-2026\t11:00:00\tIN-HOME\tEngineer Assigned\tCustomer Re
         if (val === 'Custom') {
           modalCustomSvcNameInput.classList.remove('hidden');
           modalCustomSvcNameInput.focus();
-          modalSvcCodeInput.value = '';
+          if (!pageState.editingSvcTarget) modalSvcCodeInput.value = '';
         } else {
           modalCustomSvcNameInput.classList.add('hidden');
           modalSvcCodeInput.value = getBranchSvcCode(val);
         }
-        modalBtnAddSvc.disabled = true;
         pageState.stagedValidation = null;
+        modalBtnAddSvc.disabled = modalDataInput.value.trim().length === 0;
       });
 
       modalCustomSvcNameInput.addEventListener('input', () => {
         const customVal = modalCustomSvcNameInput.value.trim();
-        modalSvcCodeInput.value = getBranchSvcCode(customVal);
+        if (!pageState.editingSvcTarget) {
+          modalSvcCodeInput.value = getBranchSvcCode(customVal);
+        }
+        pageState.stagedValidation = null;
+      });
+
+      modalSvcCodeInput.addEventListener('input', () => {
+        pageState.stagedValidation = null;
       });
 
       // Clear Button
@@ -3472,10 +4327,11 @@ Amit Verma\tDelhi\t16-05-2026\t11:00:00\tIN-HOME\tEngineer Assigned\tCustomer Re
       });
 
       modalDataInput.addEventListener('input', () => {
+        pageState.stagedValidation = null;
         if (modalDataInput.value.trim().length > 0) {
           modalBtnAddSvc.disabled = false;
         } else {
-          modalBtnAddSvc.disabled = !pageState.stagedValidation;
+          modalBtnAddSvc.disabled = true;
         }
       });
 
@@ -3527,7 +4383,8 @@ Amit Verma\tDelhi\t16-05-2026\t11:00:00\tIN-HOME\tEngineer Assigned\tCustomer Re
         modalValidationFeedback.classList.remove('hidden');
 
         modalBtnAddSvc.disabled = false;
-        showToast(`Validated ${records.length} calls for ${bName}! Click "ADD SVC" to include.`);
+        const actionLabel = pageState.editingSvcTarget ? 'UPDATE SVC' : 'ADD SVC';
+        showToast(`Validated ${records.length} calls for ${bName}! Click "${actionLabel}" to save.`);
       });
 
       // Preview Raw button in dialog header
@@ -3549,7 +4406,7 @@ Amit Verma\tDelhi\t16-05-2026\t11:00:00\tIN-HOME\tEngineer Assigned\tCustomer Re
         }
       });
 
-      // ADD SVC button in Dialog (adds row or replaces with confirmation)
+      // ADD / UPDATE SVC button in Dialog
       modalBtnAddSvc.addEventListener('click', () => {
         const targetTab = normalizeTabKey(pageState.modalTargetTab || pageState.activeTab);
         const tabState = getTabState(targetTab);
@@ -3561,12 +4418,34 @@ Amit Verma\tDelhi\t16-05-2026\t11:00:00\tIN-HOME\tEngineer Assigned\tCustomer Re
             modalBtnValidate.click();
             if (!pageState.stagedValidation) return;
           } else {
-            showToast('Please paste Management Lite data before adding SVC', 'error');
+            showToast('Please paste Management Lite data before saving SVC', 'error');
             return;
           }
         }
 
         const staged = pageState.stagedValidation;
+
+        // Direct update when editing an existing SVC row
+        if (pageState.editingSvcTarget &&
+            pageState.editingSvcTarget.tabKey === targetTab &&
+            activeList[pageState.editingSvcTarget.index]) {
+          const editIdx = pageState.editingSvcTarget.index;
+          staged.id = activeList[editIdx].id || staged.id;
+          activeList[editIdx] = staged;
+          pageState.editingSvcTarget = null;
+          addSvcModal.classList.add('hidden');
+          renderSvcRows(targetTab);
+          if (targetTab === 'openPending' && typeof syncOpStatusBranchDropdown === 'function') {
+            syncOpStatusBranchDropdown(staged.name);
+            renderOpMgmtLiteSummary();
+          }
+          const sec = document.getElementById(targetTab === 'openPending' ? 'opReportOutputSection' : 'reportOutputSection');
+          if (sec && !sec.classList.contains('hidden')) {
+            generateReport(targetTab);
+          }
+          showToast(`Updated ${staged.name} (${staged.records.length} calls) in ${targetTab === 'openPending' ? 'Open Pending' : 'RC-GD'}`);
+          return;
+        }
 
         // Check if an entry for this branch already exists (matching name or code)
         const existingIdx = activeList.findIndex(s => 
@@ -3761,6 +4640,10 @@ Amit Verma\tDelhi\t16-05-2026\t11:00:00\tIN-HOME\tEngineer Assigned\tCustomer Re
           if (confModal && !confModal.classList.contains('hidden')) {
             closeConfirmationDialog();
           }
+          const pasteModal = document.getElementById('opPasteMgmtLiteModal');
+          if (pasteModal && !pasteModal.classList.contains('hidden')) {
+            pasteModal.classList.add('hidden');
+          }
         }
       });
 
@@ -3778,10 +4661,220 @@ Amit Verma\tDelhi\t16-05-2026\t11:00:00\tIN-HOME\tEngineer Assigned\tCustomer Re
           valueType: 'name',
           showCodeInLabel: true
         });
+        window.GSPN_CONTEXT.populateSelect('opPasteBranchSelect', {
+          customOption: true,
+          defaultSelected: 'Gurgaon',
+          valueType: 'name',
+          showCodeInLabel: true
+        });
+      }
+
+      // Open Pending Management Lite Status Summary Controls & Paste Modal
+      const opStatusBranchSelect = document.getElementById('opStatusBranchSelect');
+      if (opStatusBranchSelect) {
+        opStatusBranchSelect.addEventListener('change', renderOpMgmtLiteSummary);
+      }
+
+      const btnCopyOpStatusSummaryMail = document.getElementById('btnCopyOpStatusSummaryMail');
+      if (btnCopyOpStatusSummaryMail) {
+        btnCopyOpStatusSummaryMail.addEventListener('click', copyOpStatusSummaryForMail);
+      }
+
+      const btnExportOpStatusSummaryExcel = document.getElementById('btnExportOpStatusSummaryExcel');
+      if (btnExportOpStatusSummaryExcel) {
+        btnExportOpStatusSummaryExcel.addEventListener('click', exportOpStatusSummaryExcel);
+      }
+
+      const opPasteModal = document.getElementById('opPasteMgmtLiteModal');
+      const btnOpenOpPasteModal = document.getElementById('btnOpenOpPasteModal');
+      const btnCloseOpPasteModal = document.getElementById('btnCloseOpPasteModal');
+      const btnCancelOpPasteModal = document.getElementById('btnCancelOpPasteModal');
+      const opPasteBranchSelect = document.getElementById('opPasteBranchSelect');
+      const opPasteCustomBranchInput = document.getElementById('opPasteCustomBranchInput');
+      const opPasteSvcCodeInput = document.getElementById('opPasteSvcCodeInput');
+      const opPasteTextarea = document.getElementById('opPasteTextarea');
+      const btnOpPasteLoadExisting = document.getElementById('btnOpPasteLoadExisting');
+      const btnOpPasteClear = document.getElementById('btnOpPasteClear');
+      const btnOpPasteProcess = document.getElementById('btnOpPasteProcess');
+      const opPasteFeedback = document.getElementById('opPasteFeedback');
+
+      function getSelectedOpPasteBranchName() {
+        if (opPasteBranchSelect && opPasteBranchSelect.value === 'Custom') {
+          return (opPasteCustomBranchInput ? opPasteCustomBranchInput.value.trim() : '') || '';
+        }
+        return opPasteBranchSelect ? opPasteBranchSelect.value : '';
+      }
+
+      function findExistingOpSvcByBranch(branchName) {
+        const clean = String(branchName || '').trim().toUpperCase();
+        if (!clean) return null;
+        const opList = getTabState('openPending').svcList || [];
+        return opList.find(s => String(s.name || '').trim().toUpperCase() === clean) || null;
+      }
+
+      function syncOpPasteExistingButton(autoFill = false) {
+        const bName = getSelectedOpPasteBranchName();
+        const existing = findExistingOpSvcByBranch(bName);
+        if (btnOpPasteLoadExisting) {
+          if (existing) {
+            btnOpPasteLoadExisting.classList.remove('hidden');
+          } else {
+            btnOpPasteLoadExisting.classList.add('hidden');
+          }
+        }
+        if (autoFill && existing && opPasteTextarea) {
+          const textToLoad = (!existing.isUniversalImport && existing.rawInput && !String(existing.rawInput).startsWith('Imported via Universal Data Dialog'))
+            ? existing.rawInput
+            : serializeRecordsToMgmtLiteText(existing.records);
+          opPasteTextarea.value = textToLoad;
+          if (opPasteSvcCodeInput && existing.code) opPasteSvcCodeInput.value = existing.code;
+        }
+      }
+
+      function closeOpPasteModal() {
+        if (opPasteModal) opPasteModal.classList.add('hidden');
+      }
+
+      if (btnOpenOpPasteModal && opPasteModal) {
+        btnOpenOpPasteModal.addEventListener('click', () => {
+          if (opPasteFeedback) opPasteFeedback.classList.add('hidden');
+          if (opPasteTextarea) opPasteTextarea.value = '';
+          // Preselect branch if user already filtered to a specific branch in the dropdown
+          const activeFilterBranch = opStatusBranchSelect ? opStatusBranchSelect.value : 'ALL';
+          if (activeFilterBranch && activeFilterBranch !== 'ALL' && opPasteBranchSelect) {
+            const hasOpt = Array.from(opPasteBranchSelect.options).some(o => o.value === activeFilterBranch);
+            if (hasOpt) {
+              opPasteBranchSelect.value = activeFilterBranch;
+              if (opPasteCustomBranchInput) opPasteCustomBranchInput.classList.add('hidden');
+              if (opPasteSvcCodeInput) opPasteSvcCodeInput.value = getBranchSvcCode(activeFilterBranch);
+            } else {
+              opPasteBranchSelect.value = 'Custom';
+              if (opPasteCustomBranchInput) {
+                opPasteCustomBranchInput.classList.remove('hidden');
+                opPasteCustomBranchInput.value = activeFilterBranch;
+              }
+            }
+            syncOpPasteExistingButton(true);
+          } else {
+            if (opPasteBranchSelect && opPasteSvcCodeInput) {
+              opPasteSvcCodeInput.value = getBranchSvcCode(opPasteBranchSelect.value);
+            }
+            syncOpPasteExistingButton(false);
+          }
+          opPasteModal.classList.remove('hidden');
+          if (opPasteTextarea) opPasteTextarea.focus();
+        });
+      }
+
+      if (btnCloseOpPasteModal) btnCloseOpPasteModal.addEventListener('click', closeOpPasteModal);
+      if (btnCancelOpPasteModal) btnCancelOpPasteModal.addEventListener('click', closeOpPasteModal);
+
+      if (opPasteModal) {
+        opPasteModal.addEventListener('click', (e) => {
+          if (e.target.id === 'opPasteMgmtLiteModal') closeOpPasteModal();
+        });
+      }
+
+      if (opPasteBranchSelect) {
+        opPasteBranchSelect.addEventListener('change', () => {
+          const val = opPasteBranchSelect.value;
+          if (val === 'Custom') {
+            if (opPasteCustomBranchInput) {
+              opPasteCustomBranchInput.classList.remove('hidden');
+              opPasteCustomBranchInput.focus();
+            }
+            if (opPasteSvcCodeInput) opPasteSvcCodeInput.value = '';
+          } else {
+            if (opPasteCustomBranchInput) opPasteCustomBranchInput.classList.add('hidden');
+            if (opPasteSvcCodeInput) opPasteSvcCodeInput.value = getBranchSvcCode(val);
+          }
+          syncOpPasteExistingButton(false);
+        });
+      }
+
+      if (opPasteCustomBranchInput) {
+        opPasteCustomBranchInput.addEventListener('input', () => {
+          if (opPasteSvcCodeInput) {
+            opPasteSvcCodeInput.value = getBranchSvcCode(opPasteCustomBranchInput.value.trim());
+          }
+          syncOpPasteExistingButton(false);
+        });
+      }
+
+      if (btnOpPasteLoadExisting) {
+        btnOpPasteLoadExisting.addEventListener('click', () => {
+          syncOpPasteExistingButton(true);
+          showToast('Loaded existing pasted data into box for editing.');
+        });
+      }
+
+      if (btnOpPasteClear) {
+        btnOpPasteClear.addEventListener('click', () => {
+          if (opPasteTextarea) opPasteTextarea.value = '';
+          if (opPasteFeedback) opPasteFeedback.classList.add('hidden');
+        });
+      }
+
+      if (btnOpPasteProcess) {
+        btnOpPasteProcess.addEventListener('click', () => {
+          const rawText = (opPasteTextarea ? opPasteTextarea.value : '').trim();
+          if (!rawText) {
+            showToast('Please paste copied Management Lite data first.', 'error');
+            return;
+          }
+          const bName = (opPasteBranchSelect && opPasteBranchSelect.value === 'Custom')
+            ? ((opPasteCustomBranchInput ? opPasteCustomBranchInput.value.trim() : '') || 'Custom-SVC')
+            : (opPasteBranchSelect ? opPasteBranchSelect.value : 'Gurgaon');
+          const sCode = (opPasteSvcCodeInput ? opPasteSvcCodeInput.value.trim() : '') || getBranchSvcCode(bName);
+          const opState = getTabState('openPending');
+          const records = parseManagementLite(rawText, bName, sCode, opState.cutoffDate);
+
+          if (!records || records.length === 0) {
+            if (opPasteFeedback) {
+              opPasteFeedback.className = 'p-3 rounded-xl border text-xs flex items-center justify-between bg-red-50 text-red-700 border-red-200';
+              opPasteFeedback.textContent = 'No valid Management Lite call records detected. Please copy full rows including Tracking / Service Order No. and try again.';
+              opPasteFeedback.classList.remove('hidden');
+            }
+            return;
+          }
+
+          const payload = {
+            id: 'svc_' + Date.now(),
+            name: bName,
+            code: sCode,
+            rawInput: rawText,
+            records: records
+          };
+
+          const existingIdx = opState.svcList.findIndex(s =>
+            s.name.trim().toUpperCase() === bName.trim().toUpperCase() ||
+            (s.code && sCode && s.code.trim() === sCode.trim())
+          );
+
+          if (existingIdx !== -1) {
+            opState.svcList[existingIdx] = payload;
+          } else {
+            opState.svcList.push(payload);
+          }
+
+          renderSvcRows('openPending');
+          syncOpStatusBranchDropdown(bName);
+          renderOpMgmtLiteSummary();
+
+          const sec = document.getElementById('opReportOutputSection');
+          if (sec && !sec.classList.contains('hidden')) {
+            generateReport('openPending');
+          }
+
+          closeOpPasteModal();
+          showToast(`Loaded ${records.length} calls for ${bName} into Open Pending Status Summary!`);
+        });
       }
 
       // Initial empty state rendering
       renderSvcRows();
+      syncOpStatusBranchDropdown();
+      renderOpMgmtLiteSummary();
     });
   </script>
 
